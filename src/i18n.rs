@@ -689,6 +689,8 @@ static TABLE: &[(&str, &str)] = &[
     ("Mod importado e ativado.", "Mod imported and enabled."),
     ("Mod já instalado: {} — instalar substitui a versão atual.", "Mod already installed: {} — installing replaces the current version."),
     ("Ignorado (já instalado por {}): {}", "Skipped (already installed by {}): {}"),
+    ("Escolha uma versão", "Choose a version"),
+    ("Confira a compatibilidade com seu runner e mods.", "Check compatibility with your runner and mods."),
     ("DEPOIS", "LATER"),
     ("VER RELEASES", "VIEW RELEASES"),
     ("Nova versão do VIse Manager disponível: v{} (atual v{}). {}", "New VIse Manager version available: v{} (current v{}). {}"),

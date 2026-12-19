@@ -14,6 +14,19 @@ pub enum Dependency {
     ViceHook,
     Vise,
     Nmvi,
+    Vice019,
+    Vice018,
+    Vice017,
+    Vice016,
+    Vice015,
+    Vice014,
+    Vice013,
+    Vise09,
+    Vise08,
+    Vise07,
+    Vise062,
+    Vise06,
+    Vise052,
 }
 
 struct Release {
@@ -23,6 +36,7 @@ struct Release {
 }
 
 impl Dependency {
+    #[cfg(test)]
     pub const ALL: [Self; 3] = [Self::ViceHook, Self::Vise, Self::Nmvi];
 
     pub fn label(self) -> &'static str {
@@ -30,8 +44,26 @@ impl Dependency {
             Self::ViceHook => "ViceHook + ViceMenu 0.14.2",
             Self::Vise => "VISE 0.7.1",
             Self::Nmvi => "NMVI 0.2.0",
+            Self::Vice019 => "ViceHook 0.19.0",
+            Self::Vice018 => "ViceHook 0.18.0",
+            Self::Vice017 => "ViceHook 0.17.0",
+            Self::Vice016 => "ViceHook 0.16.0",
+            Self::Vice015 => "ViceHook 0.15.0",
+            Self::Vice014 => "ViceHook 0.14.0",
+            Self::Vice013 => "ViceHook 0.13.0",
+            Self::Vise09 => "VISE 0.9.0",
+            Self::Vise08 => "VISE 0.8.0",
+            Self::Vise07 => "VISE 0.7.0",
+            Self::Vise062 => "VISE 0.6.2",
+            Self::Vise06 => "VISE 0.6.0",
+            Self::Vise052 => "VISE 0.5.2",
+
         }
     }
+
+    pub const CHOICES: [Self; 16] = [Self::ViceHook, Self::Vise, Self::Nmvi, Self::Vice019, Self::Vice018, Self::Vice017, Self::Vice016, Self::Vice015, Self::Vice014, Self::Vice013, Self::Vise09, Self::Vise08, Self::Vise07, Self::Vise062, Self::Vise06, Self::Vise052];
+
+    pub fn is_vicehook(self) -> bool { matches!(self, Self::ViceHook | Self::Vice019 | Self::Vice018 | Self::Vice017 | Self::Vice016 | Self::Vice015 | Self::Vice014 | Self::Vice013) }
 
     fn release(self) -> Release {
         match self {
@@ -45,6 +77,19 @@ impl Dependency {
                 filename: "VISE-Runner-Bundle-0.7.1-windows-x64.zip",
                 sha256: "fe435141e72282498aea1e2e82fd5a4058b3642964179a5935f323ef9100d2ad",
             },
+            Self::Vice019 => Release { url: "https://github.com/0x000NULL/vicehook/releases/download/v0.19.0/ViceHook-0.19.0-windows-x64.zip", filename: "ViceHook-0.19.0-windows-x64.zip", sha256: "37493d61d3ef9b5b9c15f8d40140da1c1e6bc9d5ed7d80e8d1bb5e2074a13db9" },
+            Self::Vice018 => Release { url: "https://github.com/0x000NULL/vicehook/releases/download/v0.18.0/ViceHook-0.18.0-windows-x64.zip", filename: "ViceHook-0.18.0-windows-x64.zip", sha256: "e867c96399dd0d56584a245642f0fa811d411cd100a9ebb5941800bca266c9fa" },
+            Self::Vice017 => Release { url: "https://github.com/0x000NULL/vicehook/releases/download/v0.17.0/ViceHook-0.17.0-windows-x64.zip", filename: "ViceHook-0.17.0-windows-x64.zip", sha256: "a8b412d630ae227b20fa67519c8aa5416a8bbc1b15a0f3e7bb9c2d67bf2bdd98" },
+            Self::Vice016 => Release { url: "https://github.com/0x000NULL/vicehook/releases/download/v0.16.0/ViceHook-0.16.0-windows-x64.zip", filename: "ViceHook-0.16.0-windows-x64.zip", sha256: "4fa126e6b98758d00d206f69216d058ff5ecac5e9813737cae55c7c8803a2311" },
+            Self::Vice015 => Release { url: "https://github.com/0x000NULL/vicehook/releases/download/v0.15.0/ViceHook-0.15.0-windows-x64.zip", filename: "ViceHook-0.15.0-windows-x64.zip", sha256: "5f35da6a9e4788bd4fc4a3ece8a729143221390f12138390295e70a8fda650ca" },
+            Self::Vice014 => Release { url: "https://github.com/0x000NULL/vicehook/releases/download/v0.14.0/ViceHook-0.14.0-windows-x64.zip", filename: "ViceHook-0.14.0-windows-x64.zip", sha256: "c49565a51da332bc838ce322700faa8c8259f4898b311d6ed2ce27e52a61a6f4" },
+            Self::Vice013 => Release { url: "https://github.com/0x000NULL/vicehook/releases/download/v0.13.0/ViceHook-0.13.0-windows-x64.zip", filename: "ViceHook-0.13.0-windows-x64.zip", sha256: "725f55add1ff8e90c45ffe5382a5797b8c4266d627b22d7039505d7f0b505c1f" },
+            Self::Vise09 => Release { url: "https://github.com/letilav0/VISE/releases/download/v0.9.0/VISE-Runner-Bundle-0.9.0-windows-x64.zip", filename: "VISE-Runner-Bundle-0.9.0-windows-x64.zip", sha256: "267dc614118ade7307a99246eaee01c975920d6eba5134f08eb2efddff7bce6d" },
+            Self::Vise08 => Release { url: "https://github.com/letilav0/VISE/releases/download/v0.8.0/VISE-Runner-Bundle-0.8.0-windows-x64.zip", filename: "VISE-Runner-Bundle-0.8.0-windows-x64.zip", sha256: "307b6ffc63b6cdb5e80cef568051075104ba65164b2d52c5b6fd64345b084982" },
+            Self::Vise07 => Release { url: "https://github.com/letilav0/VISE/releases/download/v0.7.0/VISE-Runner-Bundle-0.7.0-windows-x64.zip", filename: "VISE-Runner-Bundle-0.7.0-windows-x64.zip", sha256: "d1ddfb7445850dcedd5c878cdb4b8bff5840b5a0667f5c795371a9e5050bd9ec" },
+            Self::Vise062 => Release { url: "https://github.com/letilav0/VISE/releases/download/v0.6.2/VISE-Runner-Bundle-0.6.2-windows-x64.zip", filename: "VISE-Runner-Bundle-0.6.2-windows-x64.zip", sha256: "55b56d9967b983a8c5e0f09a433e051b9914887eb33e6e427603b5f421fc5cb2" },
+            Self::Vise06 => Release { url: "https://github.com/letilav0/VISE/releases/download/v0.6.0/VISE-Runner-Bundle-0.6.0-windows-x64.zip", filename: "VISE-Runner-Bundle-0.6.0-windows-x64.zip", sha256: "b4ca6e45c62f8eab523cbfc78bdc386831e7e908ee271f745964c14f002515ae" },
+            Self::Vise052 => Release { url: "https://github.com/letilav0/VISE/releases/download/v0.5.2/VISE-Runner-Bundle-0.5.2-windows-x64.zip", filename: "VISE-Runner-Bundle-0.5.2-windows-x64.zip", sha256: "715c8f97e31bfd4db2ae50a44c9996ab4cdf128b8e2601503694243ea89fef4e" },
             Self::Nmvi => Release {
                 url: "https://github.com/sjackp/nmvi/releases/download/v0.2.0/NMVI-Native-Menus-VI-0.2.0.zip",
                 filename: "NMVI-Native-Menus-VI-0.2.0.zip",
@@ -115,7 +160,7 @@ impl Dependency {
 
     pub fn plan(self, package: &Package, runner: Option<&Runner>) -> Result<Vec<File>> {
         match self {
-            Self::ViceHook => {
+            Self::ViceHook | Self::Vice019 | Self::Vice018 | Self::Vice017 | Self::Vice016 | Self::Vice015 | Self::Vice014 | Self::Vice013 => {
                 let mut plan = vec![];
                 for name in ["ViceHook.dll", "ViceMenu.asi"] {
                     let source = package.payload_file(&Path::new("bin").join(name))?;
@@ -141,7 +186,7 @@ impl Dependency {
                 }
                 Ok(plan)
             }
-            Self::Vise => {
+            Self::Vise | Self::Vise09 | Self::Vise08 | Self::Vise07 | Self::Vise062 | Self::Vise06 | Self::Vise052 => {
                 let mut plan = package.plan(Destination::Auto, runner.is_some_and(Runner::vise))?;
                 plan.retain(|f| {
                     f.to.starts_with("plugins")
@@ -248,6 +293,18 @@ mod tests {
         fs::write(root.join("mods/ViceHook.dll"), []).unwrap();
         fs::write(root.join("mods/ViceMenu.asi"), []).unwrap();
         assert!(needed(files, &runner).is_empty());
+    }
+
+    #[test]
+    #[ignore = "baixa versões adicionais dos autores"]
+    fn selectable_recent_releases_have_supported_layout() {
+        let cache = tempfile::tempdir().unwrap();
+        for dep in [Dependency::Vice019, Dependency::Vise09] {
+            let path = dep.download_to(cache.path()).unwrap();
+            let pack = Package::open(&path).unwrap();
+            let plan = dep.plan(&pack, None).unwrap();
+            assert!(!plan.is_empty(), "{}", dep.label());
+        }
     }
 
     #[test]

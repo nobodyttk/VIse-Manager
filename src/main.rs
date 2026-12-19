@@ -208,7 +208,7 @@ impl Preview {
                 ));
             }
         }
-        if matches!(&dependency, Some((Dependency::ViceHook, _)))
+        if dependency.as_ref().is_some_and(|(dep, _)| dep.is_vicehook())
             && let Some(runner) = runner
         {
             match library::vicehook_host_change(runner) {
@@ -730,11 +730,15 @@ impl App {
                 let menu = ui::button(ui, "DEPENDÊNCIAS", ui::Kind::Default, enabled, f32::NAN);
                 egui::Popup::menu(&menu).show(|ui| {
                     ui.set_min_width(280.0);
-                    for choice in Dependency::ALL {
-                        if ui.button(i18n::t(choice.label())).clicked() {
-                            release = Some(choice);
+                    ui.label(tr!("Escolha uma versão"));
+                    ui.label(tr!("Confira a compatibilidade com seu runner e mods."));
+                    egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                        for choice in Dependency::CHOICES {
+                            if ui.button(i18n::t(choice.label())).clicked() {
+                                release = Some(choice);
+                            }
                         }
-                    }
+                    });
                 });
                 if ui::button(ui, "IMPORTAR PASTA", ui::Kind::Default, enabled, f32::NAN).clicked()
                     && let Some(path) = rfd::FileDialog::new()
@@ -1777,7 +1781,7 @@ impl App {
             self.do_work(ctx, move || {
                 // Keep the extracted package alive until all copies have completed.
                 let plan = preview.plan?;
-                let vicehook = matches!(preview.dependency, Some((Dependency::ViceHook, _)));
+                let vicehook = preview.dependency.as_ref().is_some_and(|(dep, _)| dep.is_vicehook());
                 let identity = preview.package.identity();
                 if let Some(update) = &preview.update_of {
                     library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook)?;
