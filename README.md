@@ -2,6 +2,10 @@
 
 VIse Manager is a Windows desktop application for managing GTA VI mods across supported community runners, including Larp More Better, VODKA, VIctory and Darner.
 
+The manager was developed primarily for `.dll` and `.asi` mods and also supports mods distributed in script folders. More complex mods, such as Homestead, may not be compatible. Community mods do not all follow the same structure or installation process, so please review each mod's instructions before installing.
+
+Contributions are welcome. Feel free to open a pull request with improvements, compatibility fixes or support for additional mod layouts. Every pull request will be reviewed by the maintainer for correctness and potentially malicious changes before it is merged.
+
 ## Features
 
 - Browse managed mods and detect files installed outside the manager.
