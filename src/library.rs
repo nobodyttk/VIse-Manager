@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, HashSet},
     fs::{self, OpenOptions},
-    io::{self, Write},
+    io::{self, Seek, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -412,8 +412,50 @@ fn path_key(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/").to_lowercase()
 }
 
+/// Configuração do usuário que os carregadores compartilham (vise.ini, vise-vfs.ini e os
+/// perfis em `profiles/*.json`): numa troca de carregador ela fica, a menos que o pacote
+/// novo traga a sua própria cópia.
+/// Devolve à instalação os configs compartilhados do registro antigo que o plano novo não
+/// trouxe e que ficaram parkados no `disabled/` dele. Rodar só depois de a ativação dar
+/// certo e antes de apagar a pasta do registro antigo.
+fn restore_shared_configs(
+    runner: &Runner,
+    old_dir: &Path,
+    old: &Manifest,
+    plan: &[File],
+) -> Result<()> {
+    let plan_keys: HashSet<String> = plan.iter().map(|f| path_key(&f.to)).collect();
+    for e in &old.files {
+        if !shared_loader_config(&e.path) || plan_keys.contains(&path_key(&e.path)) {
+            continue;
+        }
+        let parked = basement(old_dir, &e.path)?;
+        let live = safe_target(&runner.engine, &e.path)?;
+        if !parked.is_file() || live.exists() {
+            continue;
+        }
+        if let Some(parent) = live.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = move_file(&parked, &live);
+    }
+    Ok(())
+}
+
+pub fn shared_loader_config(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(|n| n.to_ascii_lowercase());
+    matches!(name.as_deref(), Some("vise.ini") | Some("vise-vfs.ini"))
+        || (package::loader_file(path) && package::extension(path) == "json")
+}
+
 fn basement(dir: &Path, path: &Path) -> Result<PathBuf> {
-    safe_target(dir, &Path::new("disabled").join(path))
+    // Caminhos vindos dos planos podem misturar separadores (`profiles\x.json` no
+    // Windows ou `profiles/x.json` em testes/planejamento); normaliza para o mesmo lugar.
+    let normalized = path.to_string_lossy().replace('\\', "/");
+    safe_target(dir, &Path::new("disabled").join(normalized))
 }
 
 fn make_managed(runner: &Runner, dir: &Path, id: String) -> Result<Row> {
@@ -1509,24 +1551,102 @@ pub fn delete(runner: &Runner, id: &str) -> Result<()> {
     Ok(())
 }
 
+#[allow(dead_code)]
 pub fn destination_conflicts(runner: &Runner, plan: &[File]) -> Result<Vec<String>> {
     destination_conflicts_skipping(runner, plan, &HashSet::new())
 }
 
-/// Conflitos de destino, ignorando os arquivos do registro em `skip` (o mod que
-/// está sendo atualizado é desativado antes, então seus caminhos são reutilizáveis).
+thread_local! { static REPLACE_LOADER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+
+pub fn set_loader_replacement(replace: bool) { REPLACE_LOADER.with(|mode| mode.set(replace)); }
+pub fn loader_replacement_enabled() -> bool { REPLACE_LOADER.with(|mode| mode.get()) }
+
+/// Retém cópias antes de uma troca explícita. O diretório não é temporário.
+pub fn backup_loader_replacement(runner: &Runner, plan: &[File], target: Option<&str>) -> Result<PathBuf> {
+    let store = runner.store()?;
+    fs::create_dir_all(&store)?;
+    let (_, unique) = new_id(&store)?;
+    let name = unique.file_name().context("Nome do backup inválido")?.to_string_lossy();
+    let backup = safe_target(&store, &PathBuf::from(format!("loader-backup-{name}")))?;
+    fs::create_dir(&backup)?;
+    let kind = package::loader_kind(&plan.iter().map(|f| f.to.clone()).collect::<Vec<_>>());
+    let rows: Vec<_> = inspect(runner)?.into_iter().filter(|row| row.id.is_some() && (row.id.as_deref() == target || replaces_loader(&row.title.to_lowercase(), kind))).collect();
+    let mut paths: HashSet<PathBuf> = plan.iter().filter(|f| !package::is_document(&f.to)).map(|f| f.to.clone()).collect();
+    for row in &rows { paths.extend(row.files.iter().cloned()); }
+    for path in paths {
+        let live = safe_target(&runner.engine, &path)?;
+        if live.is_file() {
+            ensure!(!package::is_link(&fs::symlink_metadata(&live)?), "Arquivo de backup é um link.");
+            let dest = safe_target(&backup, &Path::new("engine").join(&path))?;
+            fs::create_dir_all(dest.parent().context("Pasta de backup inválida")?)?;
+            fs::copy(live, dest)?;
+        }
+    }
+    fn copy_record_tree(source: &Path, dest: &Path) -> Result<()> {
+        fs::create_dir_all(dest)?;
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            let meta = fs::symlink_metadata(entry.path())?;
+            ensure!(!package::is_link(&meta), "Registro contém link.");
+            let target = dest.join(entry.file_name());
+            if meta.is_dir() { copy_record_tree(&entry.path(), &target)?; }
+            else if meta.is_file() { fs::copy(entry.path(), target)?; }
+        }
+        Ok(())
+    }
+    for row in rows {
+        let id = row.id.context("Registro sem id")?;
+        let source = safe_target(&store, Path::new(&id))?;
+        let dest = safe_target(&backup, &Path::new("records").join(&id))?;
+        copy_record_tree(&source, &dest)?;
+    }
+    let env = runner.root.join("env.ini");
+    if env.is_file() { fs::copy(env, backup.join("env.ini"))?; }
+    Ok(backup)
+}
+
+pub fn replaces_loader(title: &str, plan_loader: Option<&str>) -> bool {
+    if !REPLACE_LOADER.with(|mode| mode.get()) { return false; }
+    match plan_loader {
+        // VISE assume o lugar de um registro ViceHook/ViceMenu (e de versões antigas do
+        // próprio VISE 0.5/0.6, que tiveram bundle em ./bin em vez de registro VISE).
+        Some("VISE") => {
+            title.contains("vicehook")
+                || title.contains("vicemenu")
+                || (title.contains("vise 0.5") && !title.contains("vise 0.7"))
+                || (title.contains("vise 0.6") && !title.contains("vise 0.7"))
+        }
+        // ViceHook oficial (0.17+) assume também o lugar de um registro VISE instalado:
+        // o ViceHook traz sua própria cópia de ViceHook.dll/ViceMenu.asi e o VISE some.
+        Some("ViceHook") => {
+            title.contains("vicehook")
+                || title.contains("vicemenu")
+                || (title.contains("vise")
+                    && (title.contains("vise 0.")
+                        || title.contains("vise-0")
+                        || title.contains("vise_0")
+                        || title.contains("vise-runner-bundle")))
+        }
+        _ => false,
+    }
+}
+
 pub fn destination_conflicts_skipping(
     runner: &Runner,
     plan: &[File],
     skip: &HashSet<String>,
 ) -> Result<Vec<String>> {
-    let existing: HashSet<_> = inspect(runner)?
-        .into_iter()
-        .filter(|r| r.id.is_some())
-        .flat_map(|r| r.files)
-        .map(|p| path_key(&p))
-        .filter(|p| !skip.contains(p))
-        .collect();
+    let replacing = package::loader_kind(&plan.iter().map(|f| f.to.clone()).collect::<Vec<_>>());
+    let mut existing: HashSet<_> = HashSet::new();
+    for row in inspect(runner)?.into_iter().filter(|r| r.id.is_some()) {
+        // Instalar o carregador POR CIMA de um registro do carregador (VISE sobre ViceHook,
+        // ou o contrário) reutiliza os arquivos dele: vise.ini, profiles, xinput1_4.dll,
+        // ViceHook.dll, ViceMenu.asi. Não bloqueia; a revisão avisa sobre os restos.
+        if replaces_loader(&row.title.to_lowercase(), replacing) {
+            continue;
+        }
+        existing.extend(row.files.into_iter().map(|p| path_key(&p)).filter(|p| !skip.contains(p)));
+    }
     let mut conflicts = crate::compat::blockers(runner, plan.iter().map(|f| f.to.as_path()));
     if runner.more_better() && package::radio_volume_control(plan.iter().map(|f| f.to.as_path())) {
         conflicts.push(RADIO_LMB.to_owned());
@@ -1549,7 +1669,15 @@ pub fn destination_conflicts_skipping(
     for file in runtime() {
         match safe_target(&runner.engine, &file.to) {
             Ok(live) => {
-                if (live.exists() && !skip.contains(&path_key(&file.to))) || existing.contains(&path_key(&file.to)) {
+                // Instalar o VISE por cima de um registro ViceHook (ou vice-versa) substitui o
+                // carregador: os arquivos dele (vise.ini, profiles, ViceHook.dll, xinput1_4.dll)
+                // são reutilizados em vez de bloquear a importação. A revisão avisa se sobram
+                // restos do outro carregador.
+                let replacing_loader = package::loader_file(&file.to)
+                    && (replacing == Some("VISE") || replacing == Some("ViceHook"));
+                let reserved = existing.contains(&path_key(&file.to));
+                let occupied = live.exists() && !skip.contains(&path_key(&file.to));
+                if reserved || (occupied && !(replacing_loader && REPLACE_LOADER.with(|mode| mode.get()))) {
                     conflicts.push(format!(
                         "Destino ocupado ou reservado: {}",
                         file.to.display()
@@ -1638,8 +1766,41 @@ fn import_impl(
     let _lock = write_lock(runner)?;
     let store = runner.store()?;
     let (_, dir) = new_id(&store)?;
-    let conflicts = destination_conflicts(runner, plan)?;
+    // Primeira instalação de um carregador: pode tomar o lugar do outro carregador
+    // (registro e arquivos) e reaproveitar vise.ini/profiles/xinput1_4.dll dele.
+    let replacing = package::loader_kind(&plan.iter().map(|f| f.to.clone()).collect::<Vec<_>>());
+    let replaced: Vec<Row> = match replacing {
+        Some(kind) => inspect(runner)?
+            .into_iter()
+            .filter(|r| r.id.is_some() && replaces_loader(&r.title.to_lowercase(), Some(kind)))
+            .collect(),
+        None => Vec::new(),
+    };
+    let take = !replaced.is_empty();
+    let old_files: Vec<PathBuf> = replaced.iter().flat_map(|r| r.files.clone()).collect();
+    let skip: HashSet<String> = old_files.iter().map(|p| path_key(p)).collect();
+    let conflicts = destination_conflicts_skipping(runner, plan, &skip)?;
     ensure!(conflicts.is_empty(), "{}", conflicts.join("\n"));
+    // Sobras do carregador anterior (binários que o plano novo não traz) só são
+    // removidas depois que tudo for validado e a cópia estiver pronta.
+    let mut stale: Vec<PathBuf> = Vec::new();
+    if take {
+        let plan_keys: HashSet<String> = plan.iter().map(|f| path_key(&f.to)).collect();
+        for p in &old_files {
+            if package::is_document(p) || plan_keys.contains(&path_key(p)) {
+                continue;
+            }
+            if !matches!(package::extension(p).as_str(), "dll" | "asi") {
+                continue;
+            }
+            // Configs de usuário compartilhadas (vise.ini, vise-vfs.ini, profiles/*.json)
+            // ficam, mesmo que o plano novo não as traga.
+            if shared_loader_config(p) {
+                continue;
+            }
+            stale.push(p.clone());
+        }
+    }
     let host = if vicehook {
         vicehook_host_change(runner)?
     } else {
@@ -1694,7 +1855,72 @@ fn import_impl(
     }
     record(tmp.path(), &manifest)?;
     move_file(tmp.path(), &dir)?;
-    apply(runner, &dir, true)?;
+    if take {
+        // Carregador novo assume o lugar do anterior: os registros antigos são
+        // desativados (arquivos guardados em disabled/), a ativação do novo reusa os
+        // caminhos deles e, ao final, os registros antigos e sobras saem. Se algo falhar,
+        // restaura o registro anterior intacto.
+        for row in &replaced {
+            if let Some(id) = &row.id {
+                let old_dir = safe_target(&store, Path::new(id))?;
+                let manifest_old = load_manifest(&old_dir)?;
+                let _ = apply_impl(runner, &old_dir, &manifest_old, false);
+            }
+        }
+        // Restos soltos do carregador anterior que o plano novo traz (ex.: vise.ini e
+        // profiles da instalação VISE 0.5.2 sem registro, xinput1_4.dll): o plano novo
+        // manda nesses caminhos. Os restos são guardados fora do runner e devolvidos se
+        // a ativação falhar; se der certo, saem de vez.
+        let mut leftovers: Vec<(PathBuf, PathBuf)> = Vec::new();
+        let save_dir = tempfile::tempdir_in(&store)?;
+        for file in plan {
+            if package::is_document(&file.to) {
+                continue;
+            }
+            let live = safe_target(&runner.engine, &file.to)?;
+            if !live.is_file() {
+                continue;
+            }
+            let keep = save_dir.path().join(format!("leftover-{}", leftovers.len()));
+            if fs::rename(&live, &keep).is_ok() {
+                leftovers.push((keep, live));
+            }
+        }
+        let err = apply(runner, &dir, true).err();
+        if err.is_some() {
+            for (keep, live) in leftovers.iter().rev() {
+                let _ = fs::rename(keep, live);
+            }
+        }
+        let _ = save_dir.close();
+        if let Some(err) = err {
+            for row in &replaced {
+                if let Some(id) = &row.id {
+                    let old_dir = safe_target(&store, Path::new(id))?;
+                    if let Ok(manifest_old) = load_manifest(&old_dir) {
+                        let _ = apply_impl(runner, &old_dir, &manifest_old, true);
+                    }
+                }
+            }
+            let _ = apply(runner, &dir, false);
+            let _ = fs::remove_dir_all(&dir);
+            bail!("{err}");
+        }
+        for row in &replaced {
+            if let Some(id) = &row.id {
+                let old_dir = safe_target(&store, Path::new(id))?;
+                if let Ok(manifest_old) = load_manifest(&old_dir) {
+                    restore_shared_configs(runner, &old_dir, &manifest_old, plan)?;
+                }
+                let _ = fs::remove_dir_all(&old_dir);
+            }
+        }
+        for p in &stale {
+            let _ = fs::remove_file(safe_target(&runner.engine, p)?);
+        }
+    } else {
+        apply(runner, &dir, true)?;
+    }
     if let Some((path, temp, existing)) = host {
         let result = if existing {
             temp.persist(&path)
@@ -1733,6 +1959,13 @@ pub fn loader_owned(
                 continue;
             }
             let title = row.title.to_lowercase();
+            // Carregador novo no lugar do antigo: os arquivos do carregador substituído
+            // (ex.: ViceHook oficial ao instalar o VISE) NÃO são "do carregador instalado";
+            // entram no plano (o update/takeover cuida deles).
+            let plan_kind = package::loader_kind(&plan.iter().map(|f| f.to.clone()).collect::<Vec<_>>());
+            if replaces_loader(&title, plan_kind) {
+                continue;
+            }
             let loader = title.contains("vise") || title.contains("vicehook");
             if loader && row.files.iter().any(|p| path_key(p) == key) {
                 out.push((file.to.clone(), row.title.clone()));
@@ -1750,11 +1983,15 @@ pub fn loader_owned(
 ///   ao do registro, ou contém todos os arquivos dele (atualização usual). Para
 ///   registros de carregador (VISE/ViceHook) só vale "o plano contém o registro",
 ///   nunca "o plano está contido". É o candidato a "atualizar mod".
-pub fn update_target(
+/// - carregador novo no lugar do antigo: instalar o VISE quando há um registro ViceHook
+///   oficial (ou vice-versa) substitui aquele registro (o carregador novo assume o lugar;
+///   arquivos do antigo que sobram saem da instalação).
+pub fn update_target_for(
     runner: &Runner,
     name: &str,
     package: &PackageId,
     plan_paths: &[PathBuf],
+    replacing: Option<&str>,
 ) -> Result<Option<(String, String, Vec<PathBuf>)>> {
     let store = runner.store()?;
     if !store.is_dir() {
@@ -1786,6 +2023,9 @@ pub fn update_target(
         };
         let title = m.name.to_lowercase();
         let loader = title.contains("vise") || title.contains("vicehook");
+        // Carregador novo no lugar do antigo: o registro do outro carregador é o alvo,
+        // mesmo com nome e arquivos diferentes (VISE 0.7.1 sobre ViceHook 0.14.2 etc.).
+        let replaces = replaces_loader(&title, replacing) && !same_package;
         let old_keys: HashSet<String> = m
             .files
             .iter()
@@ -1799,7 +2039,8 @@ pub fn update_target(
             && (old_in_plan || (plan_in_old && !loader && old_keys.len() == plan_keys.len()));
         let score = u8::from(same_package) * 4
             + u8::from(legacy_match) * 2
-            + u8::from(same_name);
+            + u8::from(same_name)
+            + u8::from(replaces);
         if score == 0 {
             continue;
         }
@@ -1840,11 +2081,62 @@ pub fn update(
         "Mod gerenciado não encontrado."
     );
     let old = load_manifest(&dir)?;
+    // Instalando o VISE por cima do registro ViceHook (ou vice-versa): o registro antigo é
+    // absorvido pelo novo carregador. Os arquivos do outro que o novo plano não trouxer
+    // saem da instalação (ex.: mods/ViceHook.dll, mods/ViceMenu.asi ao instalar o VISE),
+    // senão continuariam carregando antes da ponte e disputando o F4.
+    let replacing = package::loader_kind(&plan.iter().map(|f| f.to.clone()).collect::<Vec<_>>());
+    let takeover = replaces_loader(&old.name.to_lowercase(), replacing);
+    let plan_keys: HashSet<String> = plan.iter().map(|f| path_key(&f.to)).collect();
+    // Configs do carregador antigo que o plano novo NÃO traz, para devolver no erro.
+    // (VISE/ViceHook compartilham vise.ini e profiles: config do usuário fica.)
+    let mut backups: Vec<(PathBuf, tempfile::NamedTempFile)> = Vec::new();
+    if takeover {
+        for e in &old.files {
+            if package::is_document(&e.path)
+                || plan_keys.contains(&path_key(&e.path))
+                || !matches!(package::extension(&e.path).as_str(), "dll" | "asi")
+            {
+                continue;
+            }
+            let live = safe_target(&runner.engine, &e.path)?;
+            if !live.is_file() {
+                continue;
+            }
+            let mut copy = tempfile::NamedTempFile::new_in(&store)?;
+            io::copy(&mut fs::File::open(&live)?, &mut copy)?;
+            copy.as_file().sync_all()?;
+            backups.push((e.path.clone(), copy));
+        }
+    }
     let skip: HashSet<String> = old.files.iter().map(|e| path_key(&e.path)).collect();
     // Desativa antes: valida os arquivos atuais e libera os caminhos.
     apply_impl(runner, &dir, &old, false)?;
+    // Carregador substituído: os configs compartilhados do antigo que o plano novo não
+    // traz (ex.: vise.ini de um VISE quando o ViceHook assume) vão para um temporário
+    // antes de o `disabled/` ser refeito; saem de vez só se a ativação der certo.
+    let mut kept_configs: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::new();
+    let hold = tempfile::tempdir_in(&store)?;
+    if takeover {
+        for e in &old.files {
+            if !shared_loader_config(&e.path) || plan_keys.contains(&path_key(&e.path)) {
+                continue;
+            }
+            let parked = basement(&dir, &e.path)?;
+            if !parked.is_file() {
+                continue;
+            }
+            let hold_path = hold.path().join(format!("config-{}", kept_configs.len()));
+            if fs::rename(&parked, &hold_path).is_ok() {
+                kept_configs.push((parked, hold_path, e.path.clone()));
+            }
+        }
+    }
     let conflicts = destination_conflicts_skipping(runner, plan, &skip)?;
     if !conflicts.is_empty() {
+        for (parked, hold_path, _) in &kept_configs {
+            let _ = fs::rename(hold_path, parked);
+        }
         let _ = apply_impl(runner, &dir, &old, true);
         bail!("{}", conflicts.join("\n"));
     }
@@ -1853,6 +2145,26 @@ pub fn update(
     } else {
         None
     };
+    // Carregador substituído: o que ficou em jogo e não está no plano novo sai da
+    // instalação (já está guardado no antigo `disabled/`; a troca de registro só falha
+    // se o novo não conseguir aplicar, e os arquivos do antigo são restaurados lá).
+    if takeover {
+        for e in &old.files {
+            if package::is_document(&e.path) || plan_keys.contains(&path_key(&e.path)) {
+                continue;
+            }
+            // Configs do usuário do carregador antigo que o novo plano não traz e que
+            // podem pertencer ao novo também (vise.ini e profiles são compartilhados:
+            // VISE e ViceHook oficiais leem vise.ini) — só remove binários (DLL/ASI).
+            if !matches!(package::extension(&e.path).as_str(), "dll" | "asi" | "ini") {
+                continue;
+            }
+            if shared_loader_config(&e.path) {
+                continue;
+            }
+            let _ = fs::remove_file(safe_target(&runner.engine, &e.path)?);
+        }
+    }
     // Prepara o pacote novo numa pasta temporária (e.,g. cópia verificada).
     let tmp = tempfile::tempdir_in(&store)?;
     let mut manifest = Manifest {
@@ -1935,8 +2247,88 @@ pub fn update(
     {
         fs::rename(&temp_manifest, &manifest_path)?;
     }
+    // Carregador novo sobre o antigo: restos soltos nos caminhos do plano (ex.: vise.ini
+    // e profiles da instalação VISE 0.5.2 sem dono, xinput1_4.dll) precisam sair antes
+    // da ativação, senão `apply` vê arquivo em jogo E arquivo guardado. Vão para um
+    // temporário e só saem de vez se a ativação der certo.
+    let mut leftovers: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let save_dir = tempfile::tempdir_in(&store)?;
+    for e in &manifest.files {
+        if !takeover {
+            break;
+        }
+        // Caminho que o registro antigo já detinha: o `apply_impl(..., false)` acima
+        // guardou o arquivo em `disabled/`, nada solto para limpar.
+        if skip.contains(&path_key(&e.path)) {
+            continue;
+        }
+        let live = safe_target(&runner.engine, &e.path)?;
+        if !live.is_file() {
+            continue;
+        }
+        let keep = save_dir.path().join(format!("leftover-{}", leftovers.len()));
+        if fs::rename(&live, &keep).is_ok() {
+            leftovers.push((keep, live));
+        }
+    }
     // Ativa os arquivos do pacote novo.
-    apply_impl(runner, &dir, &manifest, true)?;
+    let activated = apply_impl(runner, &dir, &manifest, true);
+    if activated.is_err() {
+        for (keep, live) in leftovers.iter().rev() {
+            let _ = fs::rename(keep, live);
+        }
+    }
+    let _ = save_dir.close();
+    if let Err(err) = activated {
+        // Carregador no lugar do antigo: o novo não subiu — devolve os arquivos e o
+        // manifesto antigos (o registro não pode ficar com o manifesto novo pela metade).
+        if takeover {
+            for (parked, hold_path, _) in &kept_configs {
+                let _ = fs::create_dir_all(parked.parent().unwrap_or(&dir));
+                let _ = fs::rename(hold_path, parked);
+            }
+            let _ = fs::write(dir.join("manifest.json"), serde_json::to_vec_pretty(&old)?);
+            for e in &old.files {
+                let Ok(parked) = basement(&dir, &e.path) else { continue };
+                if !parked.is_file() {
+                    continue;
+                }
+                let Ok(target) = safe_target(&runner.engine, &e.path) else { continue };
+                if let Some(parent) = target.parent() {
+                    let _ = fs::create_dir_all(parent);
+                }
+                let _ = move_file(&parked, &target);
+            }
+            for (path, copy) in &backups {
+                let _ = copy.as_file().try_clone().and_then(|mut f| {
+                    f.rewind()?;
+                    let Ok(target) = safe_target(&runner.engine, path) else { return Ok(()) };
+                    let mut out = fs::File::create(target)?;
+                    io::copy(&mut f, &mut out)?;
+                    Ok(())
+                });
+            }
+            for (_, hold_path, path) in &kept_configs {
+                if let Ok(target) = safe_target(&runner.engine, path) {
+                    let _ = fs::rename(hold_path, &target);
+                }
+            }
+        }
+        return Err(err);
+    }
+    // Take-over concluído: os configs compartilhados do carregador antigo que o plano
+    // novo não trouxe voltam para a instalação.
+    for (_, hold_path, path) in &kept_configs {
+        let Ok(target) = safe_target(&runner.engine, path) else { continue };
+        if target.exists() {
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::rename(hold_path, &target);
+    }
+    let _ = hold.close();
     if let Some((path, text)) = host {
         let mut temp = tempfile::NamedTempFile::new_in(&runner.root)?;
         temp.write_all(text.as_bytes())?;
@@ -1996,6 +2388,69 @@ mod tests {
     use super::*;
     use crate::package::{Destination, Package};
 
+    #[test]
+    fn coexistence_keeps_both_loaders_in_either_order() {
+        for vise_first in [false, true] {
+            set_loader_replacement(false);
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().join("runner");
+            fs::create_dir_all(&root).unwrap();
+            fs::write(root.join("vodka.exe"), []).unwrap();
+            let runner = Runner::open(&root).unwrap();
+            let vise = temp.path().join("vise");
+            fs::create_dir_all(vise.join("plugins")).unwrap();
+            for (path, data) in [("vise_core.dll", b"vise".as_slice()), ("xinput1_4.dll", b"proxy"), ("ViceHook.dll", b"bridge"), ("plugins/vise-luau.asi", b"luau")] { fs::write(vise.join(path), data).unwrap(); }
+            let hook = temp.path().join("hook");
+            fs::create_dir_all(hook.join("mods")).unwrap();
+            fs::write(hook.join("mods/ViceHook.dll"), b"hook").unwrap();
+            fs::write(hook.join("mods/ViceMenu.asi"), b"menu").unwrap();
+            let pv = Package::open(&vise).unwrap();
+            let ph = Package::open(&hook).unwrap();
+            let a = pv.plan(Destination::Auto, true).unwrap();
+            let b = ph.plan(Destination::Auto, false).unwrap();
+            if vise_first { import(&runner, "VISE".into(), &a).unwrap(); import(&runner, "ViceHook".into(), &b).unwrap(); }
+            else { import(&runner, "ViceHook".into(), &b).unwrap(); import(&runner, "VISE".into(), &a).unwrap(); }
+            assert_eq!(fs::read(root.join("ViceHook.dll")).unwrap(), b"bridge");
+            assert_eq!(fs::read(root.join("mods/ViceHook.dll")).unwrap(), b"hook");
+            assert!(root.join("vise_core.dll").is_file());
+            assert_eq!(inspect(&runner).unwrap().iter().filter(|r| r.id.is_some()).count(), 2);
+        }
+    }
+
+    #[test]
+    fn replacement_backup_keeps_originals_and_failed_conflict_keeps_loader() {
+        set_loader_replacement(false);
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("runner");
+        fs::create_dir_all(root.join("mods")).unwrap();
+        fs::write(root.join("vodka.exe"), []).unwrap();
+        let runner = Runner::open(&root).unwrap();
+        let hook = temp.path().join("hook");
+        fs::create_dir_all(hook.join("mods")).unwrap();
+        fs::write(hook.join("mods/ViceHook.dll"), b"original hook").unwrap();
+        fs::write(hook.join("mods/ViceMenu.asi"), b"original menu").unwrap();
+        let p = Package::open(&hook).unwrap();
+        let old_plan = p.plan(Destination::Auto, false).unwrap();
+        import_package(&runner, "ViceHook 0.14.2".into(), &old_plan, p.identity(), false).unwrap();
+        let id = inspect(&runner).unwrap().into_iter().find_map(|r| r.id).unwrap();
+        let vise = temp.path().join("vise");
+        fs::create_dir_all(vise.join("plugins")).unwrap();
+        fs::write(vise.join("vise_core.dll"), b"new vise").unwrap();
+        fs::write(vise.join("plugins/other.asi"), b"new plugin").unwrap();
+        fs::create_dir_all(root.join("plugins")).unwrap();
+        fs::write(root.join("plugins/other.asi"), b"unmanaged").unwrap();
+        let new = Package::open(&vise).unwrap();
+        let plan = new.plan(Destination::Auto, false).unwrap();
+        set_loader_replacement(true);
+        let backup = backup_loader_replacement(&runner, &plan, Some(&id)).unwrap();
+        assert_eq!(fs::read(backup.join("engine/mods/ViceHook.dll")).unwrap(), b"original hook");
+        assert!(backup.join("records").join(&id).join("manifest.json").is_file());
+        assert!(update(&runner, &id, "VISE".into(), &plan, new.identity(), false).is_err());
+        assert_eq!(fs::read(root.join("mods/ViceHook.dll")).unwrap(), b"original hook");
+        assert_eq!(fs::read(root.join("plugins/other.asi")).unwrap(), b"unmanaged");
+        set_loader_replacement(false);
+    }
+
     fn fake_runner(root: &Path) -> Runner {
         fs::create_dir_all(root.join("bin")).unwrap();
         fs::write(root.join("bin/larp.exe"), []).unwrap();
@@ -2042,6 +2497,115 @@ mod tests {
     }
 
     #[test]
+    fn vise_takes_over_the_managed_vicehook_record() {
+        set_loader_replacement(true);
+        let sandbox = tempfile::tempdir().unwrap();
+        let runner = fake_runner(&sandbox.path().join("Larp"));
+        // ViceHook oficial gerenciado (mods/ViceHook.dll + mods/ViceMenu.asi).
+        let hook = sandbox.path().join("ViceHook");
+        fs::create_dir_all(hook.join("mods")).unwrap();
+        fs::write(hook.join("mods/ViceHook.dll"), b"hook").unwrap();
+        fs::write(hook.join("mods/ViceMenu.asi"), b"menu").unwrap();
+        let hook_pkg = Package::open(&hook).unwrap();
+        let hook_plan = hook_pkg.plan(Destination::Auto, false).unwrap();
+        import(&runner, "ViceHook + ViceMenu 0.14.2".into(), &hook_plan).unwrap();
+        // VISE 0.7.1 oficial: vise.ini, profiles, xinput1_4.dll, vise_core.dll, ponte e plugins.
+        let vise = sandbox.path().join("VISE");
+        for dir in ["plugins", "profiles"] {
+            fs::create_dir_all(vise.join(dir)).unwrap();
+        }
+        for (path, body) in [
+            ("vise.ini", &b"ini"[..]),
+            ("profiles/1.0.2.1.json", b"{}"),
+            ("profiles/natives.1.0.2.1.json", b"{}"),
+            ("xinput1_4.dll", b"proxy"),
+            ("vise_core.dll", b"core"),
+            ("ViceHook.dll", b"bridge"),
+            ("plugins/vise-menu.asi", b"menu"),
+            ("plugins/vise-luau.asi", b"luau"),
+        ] {
+            fs::write(vise.join(path), body).unwrap();
+        }
+        let vise_pkg = Package::open(&vise).unwrap();
+        let vise_plan = vise_pkg.plan(Destination::Auto, true).unwrap();
+        // Nada do ViceHook registrado bloqueia o VISE (nem vise.ini nem profiles).
+        let conflicts = destination_conflicts(&runner, &vise_plan).unwrap();
+        assert!(conflicts.is_empty(), "conflitos: {conflicts:?}");
+        // O registro ViceHook é reconhecido como alvo da atualização (substituído).
+        let identity = vise_pkg.identity();
+        let paths: Vec<PathBuf> = vise_plan.iter().map(|f| f.to.clone()).collect();
+        let target = update_target_for(&runner, "VISE 0.7.1", &identity, &paths, Some("VISE"))
+            .unwrap()
+            .expect("registro ViceHook é o alvo");
+        assert_eq!(target.1, "ViceHook + ViceMenu 0.14.2");
+        // Import direto (sem update): toma o lugar do registro antigo.
+        import(&runner, "VISE 0.7.1".into(), &vise_plan).unwrap();
+        assert!(runner.engine.join("vise_core.dll").is_file());
+        assert!(runner.engine.join("vise.ini").is_file());
+        assert_eq!(fs::read(runner.engine.join("xinput1_4.dll")).unwrap(), b"proxy");
+        // O registro ViceHook antigo sumiu; o VISE está ativo e o mods/ViceMenu.asi
+        // (que o plano do VISE não traz) saiu da instalação.
+        let rows = inspect(&runner).unwrap();
+        assert!(!rows.iter().any(|r| r.title.contains("ViceHook + ViceMenu") && r.id.is_some()));
+        assert!(rows.iter().any(|r| r.title == "VISE 0.7.1"));
+        assert!(!runner.engine.join("mods/ViceMenu.asi").exists());
+        // A bridge do VISE fica junto do núcleo; o ViceMenu antigo saiu.
+        assert!(runner.engine.join("ViceHook.dll").is_file());
+    }
+
+    #[test]
+    fn vicehook_takes_over_the_managed_vise_record() {
+        set_loader_replacement(true);
+        let sandbox = tempfile::tempdir().unwrap();
+        let runner = fake_runner(&sandbox.path().join("Larp"));
+        let vise = sandbox.path().join("VISE 0.7.1");
+        for dir in ["plugins", "profiles"] {
+            fs::create_dir_all(vise.join(dir)).unwrap();
+        }
+        for (path, body) in [
+            ("vise.ini", &b"ini"[..]),
+            ("profiles/1.0.2.1.json", b"{}"),
+            ("xinput1_4.dll", b"proxy"),
+            ("vise_core.dll", b"core"),
+            ("ViceHook.dll", b"bridge"),
+            ("plugins/vise-menu.asi", b"menu"),
+            ("plugins/vise-luau.asi", b"luau"),
+        ] {
+            fs::write(vise.join(path), body).unwrap();
+        }
+        let vise_pkg = Package::open(&vise).unwrap();
+        let vise_plan = vise_pkg.plan(Destination::Auto, false).unwrap();
+        import(&runner, "VISE 0.7.1".into(), &vise_plan).unwrap();
+        assert!(runner.engine.join("vise_core.dll").is_file());
+        // Agora o ViceHook oficial 0.19 por cima do VISE: take-over do registro.
+        let hook = sandbox.path().join("ViceHook 0.19");
+        fs::create_dir_all(hook.join("mods")).unwrap();
+        fs::write(hook.join("mods/ViceHook.dll"), b"hook19").unwrap();
+        fs::write(hook.join("mods/ViceMenu.asi"), b"menu19").unwrap();
+        let hook_pkg = Package::open(&hook).unwrap();
+        let hook_plan = hook_pkg.plan(Destination::Auto, false).unwrap();
+        let paths: Vec<PathBuf> = hook_plan.iter().map(|f| f.to.clone()).collect();
+        let conflicts = destination_conflicts_skipping(&runner, &hook_plan, &HashSet::new()).unwrap();
+        assert!(conflicts.is_empty(), "conflitos: {conflicts:?}");
+        let target = update_target_for(&runner, "ViceHook 0.19", &hook_pkg.identity(), &paths, Some("ViceHook"))
+            .unwrap()
+            .expect("registro VISE é o alvo");
+        assert_eq!(target.1, "VISE 0.7.1");
+        import(&runner, "ViceHook 0.19".into(), &hook_plan).unwrap();
+        assert_eq!(fs::read(runner.engine.join("mods/ViceHook.dll")).unwrap(), b"hook19");
+        assert_eq!(fs::read(runner.engine.join("mods/ViceMenu.asi")).unwrap(), b"menu19");
+        // O binário do VISE que o plano do ViceHook não traz sai da instalação; o
+        // vise.ini compartilhado fica (config do usuário).
+        assert!(!runner.engine.join("vise_core.dll").exists());
+        assert!(!runner.engine.join("plugins/vise-menu.asi").exists());
+        assert!(!runner.engine.join("xinput1_4.dll").exists());
+        assert!(runner.engine.join("vise.ini").is_file());
+        let rows = inspect(&runner).unwrap();
+        assert!(rows.iter().any(|r| r.title == "ViceHook 0.19"));
+        assert!(!rows.iter().any(|r| r.title == "VISE 0.7.1"));
+    }
+
+    #[test]
     fn legacy_records_match_by_same_file_set_not_subset() {
         let sandbox = tempfile::tempdir().unwrap();
         let runner = fake_runner(&sandbox.path().join("Larp"));
@@ -2063,7 +2627,7 @@ mod tests {
         let plan2 = package2.plan(Destination::Auto, true).unwrap();
         let paths2: Vec<_> = plan2.iter().map(|f| f.to.clone()).collect();
         let legacy = PackageId::default();
-        assert!(update_target(&runner, "Small", &legacy, &paths2).unwrap().is_none());
+        assert!(update_target_for(&runner, "Small", &legacy, &paths2, None).unwrap().is_none());
         // Mas os arquivos do VISE já instalados são ignorados no plano.
         let skips = loader_owned(&runner, &plan2, None).unwrap();
         assert_eq!(skips.len(), 1);
@@ -2071,7 +2635,7 @@ mod tests {
 
         // O mesmo pacote VISE reimportado (registro antigo, sem identidade) → atualização.
         let paths1: Vec<_> = plan.iter().map(|f| f.to.clone()).collect();
-        let target = update_target(&runner, "vise", &legacy, &paths1).unwrap().unwrap();
+        let target = update_target_for(&runner, "vise", &legacy, &paths1, None).unwrap().unwrap();
         assert_eq!(target.1, "VISE 0.7.1");
     }
 
@@ -2100,7 +2664,7 @@ mod tests {
         let package2 = Package::open(&v2).unwrap();
         let plan2 = package2.plan(Destination::Auto, true).unwrap();
         let identity2 = package2.identity();
-        let target = update_target(&runner, "Mod A", &identity2, &plan2.iter().map(|f| f.to.clone()).collect::<Vec<_>>()).unwrap().unwrap();
+        let target = update_target_for(&runner, "Mod A", &identity2, &plan2.iter().map(|f| f.to.clone()).collect::<Vec<_>>(), None).unwrap().unwrap();
         assert_eq!(target.0, id);
         update(&runner, &id, "Mod A".into(), &plan2, identity2.clone(), false).unwrap();
         assert_eq!(fs::read(runner.engine.join("plugins/a.asi")).unwrap(), b"new a");
@@ -2110,7 +2674,7 @@ mod tests {
         assert_eq!(rows[0].status, Status::Enabled);
         assert_eq!(rows[0].files.len(), 2);
         // A identidade nova reconhece o alvo, e o caminho de atualização é reutilizável.
-        let again = update_target(&runner, "Mod A", &identity2, &plan2.iter().map(|f| f.to.clone()).collect::<Vec<_>>()).unwrap();
+        let again = update_target_for(&runner, "Mod A", &identity2, &plan2.iter().map(|f| f.to.clone()).collect::<Vec<_>>(), None).unwrap();
         assert_eq!(again.unwrap().0, id);
         toggle(&runner, &id, false).unwrap();
         toggle(&runner, &id, true).unwrap();
@@ -2118,7 +2682,7 @@ mod tests {
         assert!(runner.engine.join("mods/new.asi").is_file());
         // O nome antigo (sem a identidade) também é reconhecido.
         let legacy = PackageId::default();
-        assert!(update_target(&runner, "mod a", &legacy, &[]).unwrap().is_some());
+        assert!(update_target_for(&runner, "mod a", &legacy, &[], None).unwrap().is_some());
     }
 
     #[test]

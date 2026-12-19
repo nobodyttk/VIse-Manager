@@ -7,13 +7,14 @@ mod i18n;
 mod library;
 mod logs;
 mod notes;
+mod opener;
 mod package;
 mod theme;
 mod ui;
 mod updates;
 mod waves;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use dependencies::Dependency;
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
 use library::{Row, Runner, Status};
@@ -83,8 +84,11 @@ fn find_update_target(runner: &Runner, package: &Package) -> Option<UpdateTarget
         .plan(Destination::Auto, runner.vise())
         .map(|plan| plan.iter().map(|f| f.to.clone()).collect())
         .unwrap_or_default();
+    // Instalar o VISE com o ViceHook oficial no lugar (ou vice-versa): o registro do outro
+    // carregador é substituído (alvo de atualização), mesmo com nome/arquivos diferentes.
+    let replacing = package::loader_kind(&plan_paths);
     let (id, current_name, files) =
-        library::update_target(runner, &name, &identity, &plan_paths).ok()??;
+        library::update_target_for(runner, &name, &identity, &plan_paths, replacing).ok()??;
     let keep: Vec<String> = plan_paths
         .iter()
         .map(|p| p.to_string_lossy().replace('\\', "/").to_lowercase())
@@ -106,10 +110,22 @@ fn files_for_update(runner: &Runner, id: &str) -> Vec<PathBuf> {
 }
 
 fn dependency_target(runner: &Runner, dep: Dependency, plan: &[File]) -> Result<Option<UpdateTarget>> {
+    // Instalar VISE com um registro ViceHook oficial presente (ou ViceHook com um VISE
+    // registrado) substitui o registro do outro carregador: ele é o alvo da "atualização".
+    let replaces = if dep.is_vicehook() {
+        Some("ViceHook")
+    } else if dep == Dependency::Nmvi {
+        None
+    } else {
+        Some("VISE")
+    };
     let matches: Vec<_> = library::inspect(runner)?.into_iter().filter(|r| {
         let title = r.title.to_lowercase();
         let expected = if dep.is_vicehook() { "vicehook" } else if dep == Dependency::Nmvi { "nmvi" } else { "vise" };
-        r.id.is_some() && title.contains(expected) && r.files.iter().any(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(dep.anchor())))
+        r.id.is_some()
+            && ((title.contains(expected)
+                && r.files.iter().any(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(dep.anchor()))))
+                || library::replaces_loader(&title, replaces))
     }).collect();
     anyhow::ensure!(matches.len() <= 1, "Mais de um registro possui esta dependência. Resolva os registros antes de substituir.");
     let Some(row) = matches.into_iter().next() else { return Ok(None) };
@@ -131,12 +147,17 @@ struct Preview {
     notes_source: Option<String>,
     /// Caixa "Installation" editável pelo usuário (tutorial colado).
     installation: String,
+    /// Documentos de instrução encontrados no pacote (README, INSTALL, TUTORIAL…).
+    instructions: Vec<PathBuf>,
+    /// Documento selecionado no combo de instruções.
+    instructions_choice: usize,
     /// Já aplicou a sugestão automática no combo de destino?
     notes_applied: bool,
     /// Registro gerenciado que este pacote atualiza (mesmo nome), se houver.
     update_of: Option<UpdateTarget>,
     /// Arquivos ignorados por já serem do carregador instalado (path, dono).
     loader_skips: Vec<(PathBuf, String)>,
+    replace_loader: bool,
 }
 
 /// Mod gerenciado identificado como o mesmo pacote que está sendo importado.
@@ -172,6 +193,17 @@ fn prune_loader_files(
     (Ok(kept), skips)
 }
 
+fn preserve_loader_configs(runner: Option<&Runner>, plan: Result<Vec<File>>) -> (Result<Vec<File>>, Vec<(PathBuf, String)>) {
+    let (Ok(files), Some(runner)) = (&plan, runner) else { return (plan, Vec::new()) };
+    if package::loader_kind(&files.iter().map(|f| f.to.clone()).collect::<Vec<_>>()).is_none() {
+        return (Ok(files.clone()), Vec::new());
+    }
+    let skips: Vec<_> = files.iter().filter(|f| library::shared_loader_config(&f.to) && runner.engine.join(&f.to).is_file())
+        .map(|f| (f.to.clone(), tr!("configuração existente"))).collect();
+    let kept = files.iter().filter(|f| !skips.iter().any(|(p, _)| *p == f.to)).cloned().collect();
+    (Ok(kept), skips)
+}
+
 fn push_loader_skips(review: &mut compat::Review, skips: &[(PathBuf, String)]) {
     for (path, owner) in skips {
         review.warnings.push(tr!(
@@ -189,15 +221,18 @@ impl Preview {
         dependency: Option<(Dependency, PathBuf)>,
         update_of: Option<UpdateTarget>,
     ) -> Self {
+        library::set_loader_replacement(false);
         let destination = Destination::Auto;
         let has_vise = runner.is_some_and(Runner::vise);
         let raw_plan = match &dependency {
             Some((release, _)) => release.plan(&package, runner),
             None => package.plan(destination, has_vise),
         };
-        let (plan, loader_skips) = if dependency.is_some() { (raw_plan, Vec::new()) } else { prune_loader_files(
+        let (raw_plan, config_skips) = if update_of.is_none() { preserve_loader_configs(runner, raw_plan) } else { (raw_plan, Vec::new()) };
+        let (plan, mut loader_skips) = if dependency.is_some() { (raw_plan, Vec::new()) } else { prune_loader_files(
             runner, raw_plan, update_of.as_ref().map(|u| u.id.as_str()),
         ) };
+        loader_skips.extend(config_skips);
         let mut review = Self::review(runner, &plan, &package, update_of.as_ref());
         push_loader_skips(&mut review, &loader_skips);
         // Destino indicado pela ficha do catálogo (quando o pacote é conhecido).
@@ -240,6 +275,7 @@ impl Preview {
             .as_ref()
             .map(|(release, _)| release.label().to_owned())
             .unwrap_or_else(|| package.name.clone());
+        let instructions = notes::instruction_files(&package);
         let mut preview = Self {
             name,
             package,
@@ -250,9 +286,12 @@ impl Preview {
             notes: package_notes,
             notes_source: package_source,
             installation: String::new(),
+            instructions,
+            instructions_choice: 0,
             notes_applied: false,
             update_of,
             loader_skips,
+            replace_loader: false,
         };
         preview.publish_destination_hint();
         preview
@@ -260,13 +299,16 @@ impl Preview {
 
     /// Recalcula plano e revisão para o destino atual (e o carregador instalado).
     fn recompute(&mut self, runner: Option<&Runner>, vise: bool) {
+        library::set_loader_replacement(self.replace_loader);
         let plan = match self.dependency.as_ref() {
             Some((dep, _)) => dep.plan(&self.package, runner),
             None => self.package.plan(self.destination, vise),
         };
-        let (plan, skips) = if self.dependency.is_some() { (plan, Vec::new()) } else { prune_loader_files(
+        let (plan, config_skips) = if self.update_of.is_none() || self.replace_loader { preserve_loader_configs(runner, plan) } else { (plan, Vec::new()) };
+        let (plan, mut skips) = if self.dependency.is_some() { (plan, Vec::new()) } else { prune_loader_files(
             runner, plan, self.update_of.as_ref().map(|u| u.id.as_str()),
         ) };
+        skips.extend(config_skips);
         self.plan = plan;
         self.loader_skips = skips;
         self.review = Self::review(runner, &self.plan, &self.package, self.update_of.as_ref());
@@ -1561,6 +1603,7 @@ impl App {
         let Some(preview) = &mut self.preview else {
             return;
         };
+        library::set_loader_replacement(preview.replace_loader);
         let mut cancel = false;
         let mut accept = false;
         let mut dependency = None;
@@ -1609,24 +1652,86 @@ impl App {
                     );
                     ui::path(ui, tr!("ZIP guardado em {}", display_path(cached)), theme::MUTED);
                 } else {
-                    ui.horizontal(|ui| {
-                        ui::section(ui, "LOCAL DO MOD (ARQUIVOS SEM PASTA DEFINIDA)");
-                        let before = preview.destination;
-                        egui::ComboBox::from_id_salt("destination")
-                            .selected_text(i18n::t(before.label()))
-                            .show_ui(ui, |ui| {
-                                for choice in Destination::ALL {
-                                    ui.selectable_value(
-                                        &mut preview.destination,
-                                        choice,
-                                        i18n::t(choice.label()),
-                                    );
+                    ui::section(ui, "LOCAL DO MOD (ARQUIVOS SEM PASTA DEFINIDA)");
+                    let before = preview.destination;
+                    egui::ComboBox::from_id_salt("destination")
+                        .selected_text(i18n::t(preview.destination.label()))
+                        .show_ui(ui, |ui| {
+                            for choice in Destination::ALL {
+                                ui.selectable_value(
+                                    &mut preview.destination,
+                                    choice,
+                                    i18n::t(choice.label()),
+                                );
+                            }
+                        });
+                    if before != preview.destination {
+                        preview.recompute(self.runner.as_ref(), vise);
+                    }
+                    // Documentos de instrução do pacote (README/INSTALL/TUTORIAL…):
+                    // o botão abre o escolhido no leitor do Windows.
+                    if !preview.instructions.is_empty() {
+                        let mut open_request = None;
+                        ui.horizontal(|ui| {
+                            let name = |p: &PathBuf| p.to_string_lossy().replace('\\', "/");
+                            let choice = preview
+                                .instructions_choice
+                                .min(preview.instructions.len() - 1);
+                            egui::ComboBox::from_id_salt("instructions_file")
+                                .width(320.0)
+                                .selected_text(name(&preview.instructions[choice]))
+                                .show_ui(ui, |ui| {
+                                    for (index, file) in preview.instructions.iter().enumerate() {
+                                        ui.selectable_value(
+                                            &mut preview.instructions_choice,
+                                            index,
+                                            name(file),
+                                        );
+                                    }
+                                });
+                            if ui::button(
+                                ui,
+                                "ABRIR INSTRUÇÕES (OPEN INSTRUCTIONS)",
+                                ui::Kind::Default,
+                                true,
+                                f32::NAN,
+                            )
+                            .clicked()
+                            {
+                                open_request = preview
+                                    .instructions
+                                    .get(preview.instructions_choice)
+                                    .cloned();
+                            }
+                        });
+                        if let Some(relative) = open_request {
+                            match preview.package.payload_file(&relative) {
+                                Ok(path) => match opener::open_instructions(&path) {
+                                    Ok(()) => {
+                                        self.message = Some((
+                                            false,
+                                            tr!(
+                                                "Instruções abertas: {}",
+                                                relative.to_string_lossy()
+                                            ),
+                                        ))
+                                    }
+                                    Err(err) => {
+                                        self.message = Some((
+                                            true,
+                                            tr!("Não foi possível abrir as instruções: {:#}", err),
+                                        ))
+                                    }
+                                },
+                                Err(err) => {
+                                    self.message = Some((
+                                        true,
+                                        tr!("Arquivo de instruções ausente no pacote: {:#}", err),
+                                    ))
                                 }
-                            });
-                        if before != preview.destination {
-                            preview.recompute(self.runner.as_ref(), vise);
+                            }
                         }
-                    });
+                    }
                     // Caixa opcional: cole aqui o texto "Installation: ..." da ficha.
                     ui::section(ui, "TEXTO DE INSTALAÇÃO (OPCIONAL — COLE AQUI O INSTALLATION:)");
                     let response = ui.add(
@@ -1650,6 +1755,30 @@ impl App {
                     }
                 }
                 ui::divider(ui);
+                if (preview.dependency.as_ref().is_some_and(|(dep, _)| *dep != Dependency::Nmvi)
+                    || preview.package.name.to_ascii_lowercase().starts_with("vise")
+                    || preview.package.name.to_ascii_lowercase().starts_with("vicehook"))
+                    && preview.plan.as_ref().ok().and_then(|p| package::loader_kind(&p.iter().map(|f| f.to.clone()).collect::<Vec<_>>())).is_some() {
+                    ui::section(ui, "CARREGADORES");
+                    let previous = preview.replace_loader;
+                    ui.radio_value(&mut preview.replace_loader, false, tr!("Manter VISE e ViceHook quando compatível"));
+                    ui.radio_value(&mut preview.replace_loader, true, tr!("Substituir o carregador anterior"));
+                    ui::hint(ui, &tr!("A coexistência exige destinos separados e um único proxy xinput1_4.dll. Confira os avisos e a compatibilidade das versões."));
+                    if preview.replace_loader {
+                        ui::hint(ui, &tr!("A versão anterior será substituída. Um backup ficará na pasta .vice-mods."));
+                    }
+                    if previous != preview.replace_loader {
+                        library::set_loader_replacement(preview.replace_loader);
+                        if let Some(runner) = self.runner.as_ref() {
+                            preview.update_of = if let Some((dep, _)) = preview.dependency.as_ref() {
+                                dep.plan(&preview.package, Some(runner)).ok().and_then(|p| dependency_target(runner, *dep, &p).ok().flatten())
+                            } else {
+                                find_update_target(runner, &preview.package)
+                            };
+                        }
+                        preview.recompute(self.runner.as_ref(), vise);
+                    }
+                }
                 if let Some(update) = &preview.update_of {
                     let extra = if update.removed.is_empty() {
                         String::new()
@@ -1815,15 +1944,21 @@ impl App {
             let preview = self.preview.take().unwrap();
             let runner = self.runner.clone().unwrap();
             self.do_work(ctx, move || {
+                library::set_loader_replacement(preview.replace_loader);
                 // Keep the extracted package alive until all copies have completed.
                 let plan = preview.plan?;
+                let backup = if preview.replace_loader {
+                    Some(library::backup_loader_replacement(&runner, &plan, preview.update_of.as_ref().map(|u| u.id.as_str()))?)
+                } else { None };
                 let vicehook = preview.dependency.as_ref().is_some_and(|(dep, _)| dep.is_vicehook());
                 let identity = preview.package.identity();
                 if let Some(update) = &preview.update_of {
-                    library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook)?;
+                    library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook)
+                        .with_context(|| backup.as_ref().map(|p| format!("Backup preservado em {}", p.display())).unwrap_or_default())?;
                     Ok(Finished::Updated("Mod atualizado e ativado."))
                 } else {
-                    library::import_package(&runner, preview.name, &plan, identity, vicehook)?;
+                    library::import_package(&runner, preview.name, &plan, identity, vicehook)
+                        .with_context(|| backup.as_ref().map(|p| format!("Backup preservado em {}", p.display())).unwrap_or_default())?;
                     Ok(Finished::Updated("Mod importado e ativado."))
                 }
             });
@@ -1834,6 +1969,63 @@ impl App {
 #[cfg(test)]
 mod dependency_replacement_tests {
     use super::*;
+
+    #[test]
+    fn vise_bundle_installed_over_the_vicehook_registration() {
+        // Caminho real do app: runner com ViceHook 0.14.2 gerenciado + restos de um VISE
+        // 0.5.2 (profiles e vise.ini sem registro); bundle oficial VISE 0.7.1 importado.
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("vodka");
+        std::fs::create_dir_all(root.join("mods")).unwrap();
+        std::fs::write(root.join("vodka.exe"), []).unwrap();
+        let runner = Runner::open(&root).unwrap();
+        let hook = sandbox.path().join("ViceHook");
+        std::fs::create_dir_all(hook.join("mods")).unwrap();
+        std::fs::write(hook.join("mods/ViceHook.dll"), b"hook").unwrap();
+        std::fs::write(hook.join("mods/ViceMenu.asi"), b"menu").unwrap();
+        let hook_pkg = Package::open(&hook).unwrap();
+        let hook_plan = hook_pkg.plan(Destination::Auto, false).unwrap();
+        library::import_package(&runner, "ViceHook + ViceMenu 0.14.2".into(), &hook_plan, hook_pkg.identity(), true).unwrap();
+        // Restos do VISE 0.5.2 (config + perfis) fora de qualquer registro.
+        std::fs::write(root.join("vise.ini"), b"old").unwrap();
+        std::fs::create_dir_all(root.join("profiles")).unwrap();
+        std::fs::write(root.join("profiles/1.0.2.1.json"), b"{}").unwrap();
+        std::fs::write(root.join("profiles/natives.1.0.2.1.json"), b"{}").unwrap();
+        // Bundle VISE 0.7.1 oficial.
+        let vise = sandbox.path().join("VISE");
+        for dir in ["plugins", "profiles"] {
+            std::fs::create_dir_all(vise.join(dir)).unwrap();
+        }
+        for (path, body) in [
+            ("vise.ini", &b"ini"[..]),
+            ("profiles/1.0.2.1.json", b"{}"),
+            ("profiles/natives.1.0.2.1.json", b"{}"),
+            ("xinput1_4.dll", b"proxy"),
+            ("vise_core.dll", b"core"),
+            ("ViceHook.dll", b"bridge"),
+            ("plugins/vise-menu.asi", b"menu"),
+            ("plugins/vise-luau.asi", b"luau"),
+        ] {
+            std::fs::write(vise.join(path), body).unwrap();
+        }
+        let vise_pkg = Package::open(&vise).unwrap();
+        library::set_loader_replacement(true);
+        let update_of = find_update_target(&runner, &vise_pkg);
+        assert!(update_of.is_some(), "o registro ViceHook é o alvo da atualização");
+        let mut preview = Preview::new(vise_pkg, Some(&runner), None, update_of);
+        preview.replace_loader = true;
+        preview.recompute(Some(&runner), runner.vise());
+        assert!(preview.review.blocked.is_empty(), "bloqueios: {:?}", preview.review.blocked);
+        let plan = preview.plan.unwrap();
+        library::update(&runner, &preview.update_of.as_ref().unwrap().id, preview.name, &plan, preview.package.identity(), true).unwrap();
+        assert!(root.join("vise_core.dll").is_file());
+        assert!(root.join("vise.ini").is_file());
+        assert!(root.join("xinput1_4.dll").is_file());
+        assert!(root.join("plugins/vise-menu.asi").is_file());
+        let rows = library::inspect(&runner).unwrap();
+        assert!(rows.iter().any(|r| r.title == "VISE"), "{:?}", rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>());
+        assert!(!rows.iter().any(|r| r.title.contains("ViceHook + ViceMenu")));
+    }
 
     #[test]
     #[ignore = "requer releases locais ViceHook 0.14.2 e 0.19.0"]
@@ -1858,6 +2050,62 @@ mod dependency_replacement_tests {
         library::update(&runner, &id, preview.name, &plan, preview.package.identity(), true).unwrap();
         assert_ne!(library::hash(&runner.engine.join("mods/ViceHook.dll")).unwrap(), old_hash);
         assert!(runner.engine.join("mods/ViceMenu.asi").is_file());
+    }
+
+    #[test]
+    #[ignore = "cópia de um runner real; defina VICE_MODS_REAL_RUNNER e VISE_MODS_VISE_ZIP"]
+    fn real_runner_vise_bundle_takes_over_vicehook() {
+        // Validação de ponta a ponta numa CÓPIA do runner do usuário: instala o VISE 0.7.1
+        // pelo mesmo caminho do app (preview + update) e confere que o registro ViceHook
+        // vira o registro do VISE.
+        let real = std::env::var_os("VICE_MODS_REAL_RUNNER").expect("Defina VICE_MODS_REAL_RUNNER");
+        let zip = std::env::var_os("VISE_MODS_VISE_ZIP").expect("Defina VISE_MODS_VISE_ZIP");
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("vodka");
+        fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for entry in std::fs::read_dir(from).unwrap().flatten() {
+                let path = entry.path();
+                let target = to.join(entry.file_name());
+                if entry.file_type().unwrap().is_dir() {
+                    copy_dir(&path, &target);
+                } else if path.extension().is_none_or(|e| e != "exe") {
+                    std::fs::copy(&path, &target).unwrap();
+                } else {
+                    std::fs::write(&target, []).unwrap();
+                }
+            }
+        }
+        copy_dir(std::path::Path::new(&real), &root);
+        let runner = Runner::open(&root).unwrap();
+        let before = library::inspect(&runner).unwrap();
+        eprintln!("ANTES: {:?}", before.iter().map(|r| r.title.clone()).collect::<Vec<_>>());
+        let package = Package::open(std::path::Path::new(&zip)).unwrap();
+        let update_of = find_update_target(&runner, &package);
+        assert!(update_of.is_some(), "o registro do ViceHook deveria ser o alvo");
+        let preview = Preview::new(package, Some(&runner), None, update_of);
+        assert!(preview.review.blocked.is_empty(), "bloqueios: {:?}", preview.review.blocked);
+        let plan = preview.plan.unwrap();
+        library::update(&runner, &preview.update_of.as_ref().unwrap().id, preview.name, &plan, preview.package.identity(), true).unwrap();
+        let after = library::inspect(&runner).unwrap();
+        eprintln!("DEPOIS: {:?}", after.iter().map(|r| r.title.clone()).collect::<Vec<_>>());
+        assert!(after.iter().any(|r| r.title.starts_with("VISE-Runner-Bundle")), "{:?}", after.iter().map(|r| r.title.clone()).collect::<Vec<_>>());
+        assert_eq!(after.iter().filter(|r| r.title.starts_with("VISE-Runner-Bundle")).count(), 1);
+        assert!(!after.iter().any(|r| r.title.contains("ViceHook + ViceMenu")));
+        assert!(root.join("vise_core.dll").is_file());
+        assert!(root.join("xinput1_4.dll").is_file());
+        assert!(root.join("vise.ini").is_file());
+        assert!(root.join("plugins/vise-menu.asi").is_file());
+        // Os mods de terceiros continuam registrados.
+        assert!(after.iter().any(|r| r.title.to_lowercase().contains("arsenal")));
+        // O binário antigo do ViceHook que o plano novo não trouxe sai da instalação.
+        assert!(!root.join("mods/ViceMenu.asi").exists());
+        // A ponte ViceHook.dll do bundle substitui a do ViceHook antigo.
+        let bridge = library::hash(&root.join("mods/ViceHook.dll")).unwrap();
+        let original = std::path::Path::new(&real).join("mods/ViceHook.dll");
+        if original.is_file() {
+            assert_ne!(bridge, library::hash(&original).unwrap());
+        }
     }
 }
 

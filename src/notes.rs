@@ -216,6 +216,106 @@ fn read_install_notes(package: &package::Package) -> Option<(String, Option<Stri
     Some((text, (!used.is_empty()).then(|| used.join(" + "))))
 }
 
+/// Caminhos (relativos à raiz do pacote) dos documentos de instrução/texto
+/// encontrados no pacote — README, INSTALL, TUTORIAL, GUIA, LEIA-ME, CHANGELOG,
+/// NOTAS, licenças e demais `.md`/`.txt`/`.nfo`/`.rtf` (exceto dados de runtime
+/// como `recipe.txt`). Ordenados: instruções primeiro, depois os demais.
+/// São os arquivos que o botão "Abrir instruções" mostra ao usuário.
+///
+/// Sempre inclui os textos reconhecidos pelo leitor de instruções, mesmo fora
+/// de `mods/plugins/scripts` (ex.: `QuickArsenal-1.1/README.md`).
+/// Se o pacote não tiver nenhum, devolve o README/INSTALL que `read_install_notes`
+/// tenha achado (mesmo vazio) para o aviso de "sem instruções".
+pub fn instruction_files(package: &package::Package) -> Vec<PathBuf> {
+    let is_doc = |p: &Path| {
+        let ext = package::extension(p);
+        if !matches!(ext.as_str(), "md" | "markdown" | "txt" | "nfo" | "rtf" | "me" | "1st" | "text") {
+            return false;
+        }
+        let name = p.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        // Dados de runtime não são documentação (receitas, idiomas, listas).
+        !(name.starts_with("lang")
+            || matches!(
+                name.as_str(),
+                "recipe.txt" | "sizes.txt" | "nogo.txt" | "places.txt" | "game-dir.txt" | "mods.ini" | "client.ini" | "vise.ini" | "visehook.ini" | "visehook.log" | "vise.log" | "shvi.log"
+            ))
+    };
+    let mut found: Vec<PathBuf> = Vec::new();
+    let mut stack = vec![package.root().to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if path.is_dir() {
+                // Pseudo-pastas ignoradas na importação.
+                if matches!(name.as_str(), "__macosx" | ".vice-mods" | ".garantia" | ".git") {
+                    continue;
+                }
+                stack.push(path);
+            } else if path.is_file()
+                && is_doc(&path)
+                && let Ok(rel) = path.strip_prefix(package.root())
+            {
+                found.push(rel.to_path_buf());
+            }
+        }
+    }
+    let rank = |p: &PathBuf| -> u8 {
+        let lower = p.to_string_lossy().to_lowercase();
+        let file = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        let stem = file.rsplit_once('.').map(|(s, _)| s).unwrap_or(&file).to_string();
+        if stem.starts_with("readme")
+            || stem.starts_with("leia-me")
+            || stem.starts_with("leia me")
+            || stem.starts_with("leiame")
+            || stem.starts_with("read_me")
+        {
+            0
+        } else if stem.starts_with("install")
+            || stem.starts_with("instal")
+            || stem.starts_with("setup")
+            || stem.starts_with("how to install")
+            || stem.starts_with("how_to_install")
+            || stem.starts_with("como instalar")
+            || stem.starts_with("instru")
+        {
+            1
+        } else if stem.starts_with("tutorial")
+            || stem.starts_with("guia")
+            || stem.starts_with("guide")
+            || stem.starts_with("usage")
+            || stem.starts_with("uso")
+            || stem.starts_with("changelog")
+            || stem.starts_with("chang")
+            || stem.starts_with("notes")
+            || stem.starts_with("notas")
+            || stem.starts_with("license")
+            || stem.starts_with("licen")
+            || stem.starts_with("licence")
+        {
+            2
+        } else if lower.contains("readme") || lower.contains("install") || lower.contains("tutorial") {
+            1
+        } else {
+            3
+        }
+    };
+    // Mais raso primeiro em caso de empate.
+    found.sort_by(|a, b| {
+        rank(a)
+            .cmp(&rank(b))
+            .then(a.components().count().cmp(&b.components().count()))
+            .then(
+                a.to_string_lossy()
+                    .to_lowercase()
+                    .cmp(&b.to_string_lossy().to_lowercase()),
+            )
+    });
+    // Nunca incluir os instaladores (bat/cmd/exe) nem binários.
+    found
+}
+
 /// Isola a seção "Installation"/"Instalação" de um README combinado.
 /// Mantém linhas até o próximo cabeçalho markdown.
 fn extract_section(text: &str) -> Option<String> {
@@ -271,6 +371,45 @@ mod tests {
         let notes = interpret(lua, &[PathBuf::from("mods/scripts/my_mod/main.lua")], true);
         assert_eq!(notes.destination, Some(Destination::Auto));
         assert!(notes.reason.unwrap().contains("mods/scripts"));
+    }
+
+    #[test]
+    fn instruction_files_are_ranked_and_skip_runtime_data() {
+        let root = tempfile::tempdir().unwrap();
+        let pkg_root = root.path().join("QuickArsenal-1.1");
+        std::fs::create_dir_all(pkg_root.join("plugins")).unwrap();
+        std::fs::write(pkg_root.join("README.md"), "# Mod\n## Installation\ncopy it").unwrap();
+        std::fs::write(pkg_root.join("CHANGELOG.txt"), "changes").unwrap();
+        std::fs::write(pkg_root.join("plugins").join("recipe.txt"), "data").unwrap();
+        std::fs::write(pkg_root.join("plugins").join("Foo.asi"), "MZ").unwrap();
+        std::fs::write(pkg_root.join("plugins").join("INSTALL.bat"), "del").unwrap();
+        std::fs::create_dir_all(pkg_root.join("__MACOSX")).unwrap();
+        std::fs::write(pkg_root.join("__MACOSX").join("README.md"), "junk").unwrap();
+        let pkg = package::Package::open(&pkg_root).unwrap();
+        let files = instruction_files(&pkg);
+        let names: Vec<_> = files.iter().map(|p| p.to_string_lossy().replace('\\', "/")).collect();
+        assert_eq!(names, vec!["README.md", "CHANGELOG.txt"]);
+    }
+
+    #[test]
+    fn quick_arsenal_zip_has_instructions() {
+        // Pacote real: <pasta>/QuickArsenal-1.1/README.md (Downloads ou raw/packages/lc).
+        let dir = Path::new("docs/deepseek/raw/packages/lc");
+        let Some(found) = std::fs::read_dir(dir).ok().and_then(|it| {
+            it.flatten().map(|e| e.path()).find(|p| {
+                let n = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+                n.contains("quick-arsenal") && n.ends_with(".zip")
+            })
+        }) else {
+            return;
+        };
+        let pkg = package::Package::open(&found).unwrap();
+        let files = instruction_files(&pkg);
+        // README primeiro, licenças depois; nada de .asi/.bat na lista.
+        assert!(files.first().is_some_and(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("README.txt") || n.eq_ignore_ascii_case("README.md"))), "{files:?}");
+        let pos = |needle: &str| files.iter().position(|p| p.to_string_lossy().to_lowercase().contains(needle));
+        assert!(pos("readme").unwrap() < pos("license").unwrap(), "{files:?}");
+        assert!(files.iter().all(|p| !matches!(package::extension(p).as_str(), "asi" | "bat" | "cmd" | "dll" | "exe")));
     }
 
     #[test]

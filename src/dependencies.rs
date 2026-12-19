@@ -186,7 +186,7 @@ impl Dependency {
                         || f.to.starts_with("profiles")
                         || f.to.starts_with("licenses")
                         || f.to.starts_with("scripts/lib")
-                        || ["vise.ini", "xinput1_4.dll", "vise_core.dll"]
+                        || ["vise.ini", "xinput1_4.dll", "vise_core.dll", "ViceHook.dll"]
                             .iter()
                             .any(|n| f.to == Path::new(n))
                 });

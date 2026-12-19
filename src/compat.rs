@@ -155,6 +155,25 @@ fn documented_pairs(left: &[PathBuf], right: &[PathBuf]) -> Vec<String> {
         .collect()
 }
 
+/// ViceHook oficial (ou de outro loader) instalado fora do gerenciador, em uma pasta
+/// que a engine carrega (`mods/` da engine/raiz ou pastas locais do launcher).
+fn has_external_vicehook(runner: &Runner) -> bool {
+    let folders = [
+        runner.engine.join("mods"),
+        runner.root.join("mods"),
+        runner.engine.join("bin").join("mods"),
+    ];
+    let mut all: Vec<PathBuf> = folders.to_vec();
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let local = PathBuf::from(local);
+        all.push(local.join(runner.engine_kind().local_mod_folder()).join("mods"));
+        all.push(local.join("VODKA").join("mods"));
+    }
+    all.into_iter().any(|folder| {
+        folder.join("ViceHook.dll").is_file() && folder.join("ViceMenu.asi").is_file()
+    })
+}
+
 fn in_folder(path: &Path, folder: &str) -> bool {
     path.iter().any(|p| p.eq_ignore_ascii_case(folder))
 }
@@ -250,12 +269,21 @@ pub fn blockers<'a>(runner: &Runner, files: impl Iterator<Item = &'a Path>) -> V
     // O pacote oficial do VISE (com vise_core.dll) pode substituir o próprio proxy do VISE.
     let plan_is_vise = paths.iter().any(|p| name(p) == "vise_core.dll");
     let plan_has_proxy = paths.iter().any(|p| name(p) == "xinput1_4.dll" && p.iter().count() == 1);
+    let owned_old_proxy = library::loader_replacement_enabled() && plan_is_vise
+        && library::inspect(runner).unwrap_or_default().iter().any(|row| {
+            row.id.is_some() && library::replaces_loader(&row.title.to_lowercase(), Some("VISE"))
+                && row.files.iter().any(|path| key(path) == "xinput1_4.dll")
+        });
     if plan_has_proxy
         && runner.engine.join("xinput1_4.dll").is_file()
         && !(plan_is_vise && runner.vise())
+        && !owned_old_proxy
     {
         issues.push("Já existe xinput1_4.dll na pasta da engine (proxy de carregador). Não sobrescreva: desative/remova o loader atual antes.".into());
     }
+    // VISE e ViceHook oficial: o VISE (>= 0.5.2) traz a própria ponte ViceHook.dll e o
+    // mesmo proxy xinput1_4.dll. Os dois oficialmente coexistem (o ViceHook separado em
+    // mods/ é carregado antes e o VISE tolera a ponte dele); só vira aviso, não bloqueio.
     // Kerosene duplicado (duas cópias no plano).
     let kerosene_in_plan = paths.iter().filter(|p| name(p) == "kerosene.asi").count();
     if kerosene_in_plan > 1 {
@@ -373,6 +401,13 @@ pub fn review_skipping(runner: &Runner, plan: &[File], skip: &std::collections::
         .collect();
     let current = inventory(runner)?.paths;
     let mut warnings = BTreeSet::new();
+    let plan_loader = package::loader_kind(&paths);
+    if plan_loader == Some("VISE") && has_external_vicehook(runner) {
+        warnings.insert("ViceHook oficial já está em mods/. O VISE traz a própria ponte ViceHook.dll e os dois podem coexistir: o ViceHook separado carrega antes e fica com o menu (F4) e os plugins; para scripts .luau use o ViceLuau.asi (ViceHook 0.17+) ou remova o ViceHook oficial.".into());
+    }
+    if plan_loader == Some("ViceHook") && runner.vise() {
+        warnings.insert("O VISE já está instalado e traz sua própria ponte ViceHook.dll. O ViceHook oficial separado fica em mods/ e carrega antes da ponte; os dois coexistem, mas o menu e os plugins passam a ser do ViceHook. Para atualizar o VISE, desative antes o ViceHook oficial.".into());
+    }
     warnings.extend(documented_pairs(&paths, &current));
     warnings.extend(documented_pairs(&paths, &paths));
 
@@ -626,5 +661,85 @@ mod tests {
             }];
             assert_eq!(review(&runner, &plan).unwrap().blocked.len(), 1);
         }
+    }
+}
+
+#[cfg(test)]
+mod loader_takeover_tests {
+    use super::*;
+    use crate::package::{Destination, Package};
+    use std::collections::HashSet;
+
+    #[test]
+    fn vise_bundle_installed_over_existing_profiles_and_vise_ini_is_not_blocked() {
+        library::set_loader_replacement(true);
+        // Cenário real: runner com ViceHook 0.14.2 em mods/ e restos de um VISE 0.5.2
+        // (profiles/*.json + vise.ini) fora de registro; bundle oficial VISE 0.7.1 predado.
+        let temp = tempfile::tempdir().unwrap();
+        let bin = temp.path().join("vodka/bin");
+        for folder in ["mods", "plugins", "profiles"] {
+            fs::create_dir_all(bin.join(folder)).unwrap();
+        }
+        for path in [
+            "vodka.exe",
+            "vise.ini",
+            "profiles/1.0.2.1.json",
+            "profiles/natives.1.0.2.1.json",
+            "mods/ViceHook.dll",
+            "mods/ViceMenu.asi",
+        ] {
+            fs::write(bin.join(path), b"existing").unwrap();
+        }
+        let runner = Runner::open(&bin).unwrap();
+        let pack = temp.path().join("pack");
+        for path in [
+            "vise.ini",
+            "vise_core.dll",
+            "xinput1_4.dll",
+            "ViceHook.dll",
+            "profiles/1.0.2.1.json",
+            "profiles/natives.1.0.2.1.json",
+            "plugins/vise-menu.asi",
+            "plugins/vise-luau.asi",
+            "mods/readme.txt",
+        ] {
+            let p = pack.join(path);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, b"new").unwrap();
+        }
+        let package = Package::open(&pack).unwrap();
+        let plan = package.plan(Destination::Auto, runner.vise()).unwrap();
+        let active: Vec<_> = plan.iter().map(|f| f.to.clone()).collect();
+        // Nada de "Destino ocupado" para os arquivos do carregador.
+        let blocked = library::destination_conflicts_skipping(&runner, &plan, &HashSet::new()).unwrap();
+        assert!(blocked.is_empty(), "bloqueios inesperados: {blocked:?}");
+        // O plano continua com todos os arquivos (inclusive vise.ini e profiles).
+        assert_eq!(package::loader_kind(&active), Some("VISE"));
+        assert!(plan.iter().any(|f| f.to == Path::new("vise.ini")));
+        assert!(plan.iter().any(|f| f.to == Path::new("profiles/1.0.2.1.json")));
+    }
+
+    #[test]
+    fn a_regular_mod_cannot_overwrite_loader_files() {
+        // Um mod comum que traz vise.ini ou profiles continua bloqueado.
+        let temp = tempfile::tempdir().unwrap();
+        let bin = temp.path().join("vodka/bin");
+        fs::create_dir_all(bin.join("mods")).unwrap();
+        for path in ["vodka.exe", "vise.ini", "profiles/1.0.2.1.json"] {
+            let p = bin.join(path);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, b"existing").unwrap();
+        }
+        let runner = Runner::open(&bin).unwrap();
+        let pack = temp.path().join("pack");
+        fs::create_dir_all(pack.join("mods")).unwrap();
+        fs::create_dir_all(pack.join("profiles")).unwrap();
+        fs::write(pack.join("mods/CoolMod.asi"), b"mod").unwrap();
+        fs::write(pack.join("vise.ini"), b"hijack").unwrap();
+        fs::write(pack.join("profiles/1.0.2.1.json"), b"hijack").unwrap();
+        let package = Package::open(&pack).unwrap();
+        let plan = package.plan(Destination::Auto, runner.vise()).unwrap();
+        let blocked = library::destination_conflicts_skipping(&runner, &plan, &HashSet::new()).unwrap();
+        assert!(blocked.iter().any(|m| m.contains("vise.ini")), "{blocked:?}");
     }
 }

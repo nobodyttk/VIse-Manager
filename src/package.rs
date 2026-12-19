@@ -63,7 +63,7 @@ pub fn runner_destination(path: &Path) -> bool {
     if parts.next().is_some() {
         layout_directory(&first)
     } else {
-        ROOT_FILES.contains(&first.as_str())
+        ROOT_FILES.contains(&first.as_str()) || first == "vicehook.dll"
             || is_addon(path)
             || matches!(extension(path).as_str(), "ini" | "ttf")
     }
@@ -613,7 +613,7 @@ pub fn is_document(path: &Path) -> bool {
     named && (textual || in_docs)
 }
 
-fn excluded(path: &Path) -> bool {
+pub fn excluded(path: &Path) -> bool {
     let name = path
         .file_name()
         .unwrap_or_default()
@@ -640,6 +640,45 @@ fn excluded(path: &Path) -> bool {
     ) || name == "contractor-install.json"
         || name == "thumbs.db"
         || name == "desktop.ini"
+}
+
+
+/// Arquivo do carregador (VISE/ViceHook): config, perfis, proxy e bridges.
+pub fn loader_file(path: &Path) -> bool {
+    let lower = path.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
+    let parts: Vec<&str> = lower.split('/').filter(|s| !s.is_empty()).collect();
+    let Some(name) = parts.last() else {
+        return false;
+    };
+    match *name {
+        "vise.ini"
+        | "visehook.ini"
+        | "vise_core.dll"
+        | "vise-bundle.json"
+        | "xinput1_4.dll"
+        | "vicehook.dll"
+        | "vicemenu.asi"
+        | "vise-menu.asi"
+        | "vise-luau.asi"
+        | "vise-mnk.asi"
+        | "vise-vfs.asi"
+        | "vise-vfs.ini" => true,
+        file => parts.contains(&"profiles") && file.ends_with(".json"),
+    }
+}
+
+/// Qual carregador o plano é (será instalado ou atualizado), pelos arquivos.
+pub fn loader_kind(paths: &[PathBuf]) -> Option<&'static str> {
+    let has = |n: &str| paths.iter().any(|p| p.file_name().is_some_and(|f| f.eq_ignore_ascii_case(n)));
+    if has("vise_core.dll")
+        || (has("xinput1_4.dll") && paths.iter().any(|p| p.starts_with("profiles")))
+    {
+        Some("VISE")
+    } else if has("ViceHook.dll") || has("ViceMenu.asi") {
+        Some("ViceHook")
+    } else {
+        None
+    }
 }
 
 impl Package {
@@ -800,6 +839,11 @@ impl Package {
         })
     }
 
+    /// Pasta raiz extraída do pacote (cópia temporária, só leitura).
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn payload_file(&self, relative: &Path) -> Result<PathBuf> {
         let path = safe_target(&self.root, relative)?;
         ensure!(
@@ -822,6 +866,7 @@ impl Package {
         let mut paths = Vec::new();
         regular_files(&self.root, &mut paths)?;
         let paths: Vec<_> = paths.into_iter().filter(|p| !excluded(p)).collect();
+        let vise_bundle = paths.iter().any(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("vise_core.dll")));
         let loose_root = if destination != Destination::Auto {
             destination.label()
         } else if paths.iter().any(|p| {
@@ -940,7 +985,7 @@ impl Package {
                     .file_name()
                     .is_some_and(|name| name.eq_ignore_ascii_case("ViceHook.dll"))
             {
-                Path::new("mods").join("ViceHook.dll")
+                if vise_bundle { PathBuf::from("ViceHook.dll") } else { Path::new("mods").join("ViceHook.dll") }
             } else if destination == Destination::Auto && extension(&from) == "luau" {
                 Path::new("scripts").join(relative)
             } else if destination == Destination::Auto && extension(&from) == "lua" {
