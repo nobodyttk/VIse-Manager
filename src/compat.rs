@@ -359,8 +359,13 @@ pub fn inventory(runner: &Runner) -> Result<Inventory> {
     Ok(Inventory { paths, warnings })
 }
 
+#[cfg(test)]
 pub fn review(runner: &Runner, plan: &[File]) -> Result<Review> {
-    let blocked = library::destination_conflicts(runner, plan)?;
+    review_skipping(runner, plan, &std::collections::HashSet::new())
+}
+
+pub fn review_skipping(runner: &Runner, plan: &[File], skip: &std::collections::HashSet<String>) -> Result<Review> {
+    let blocked = library::destination_conflicts_skipping(runner, plan, skip)?;
     let paths: Vec<_> = plan
         .iter()
         .filter(|f| !inactive(&f.to))

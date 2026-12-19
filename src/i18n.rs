@@ -689,6 +689,8 @@ static TABLE: &[(&str, &str)] = &[
     ("Mod importado e ativado.", "Mod imported and enabled."),
     ("Mod já instalado: {} — instalar substitui a versão atual.", "Mod already installed: {} — installing replaces the current version."),
     ("Ignorado (já instalado por {}): {}", "Skipped (already installed by {}): {}"),
+    ("Dependência instalada: {} — a instalação substituirá os arquivos desta versão{}.", "Installed dependency: {} — installation will replace the files from this version{}."),
+    ("Será substituído: {}", "Will be replaced: {}"),
     ("Escolha uma versão", "Choose a version"),
     ("Confira a compatibilidade com seu runner e mods.", "Check compatibility with your runner and mods."),
     ("DEPOIS", "LATER"),

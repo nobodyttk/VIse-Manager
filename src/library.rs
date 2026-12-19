@@ -1549,7 +1549,7 @@ pub fn destination_conflicts_skipping(
     for file in runtime() {
         match safe_target(&runner.engine, &file.to) {
             Ok(live) => {
-                if live.exists() || existing.contains(&path_key(&file.to)) {
+                if (live.exists() && !skip.contains(&path_key(&file.to))) || existing.contains(&path_key(&file.to)) {
                     conflicts.push(format!(
                         "Destino ocupado ou reservado: {}",
                         file.to.display()

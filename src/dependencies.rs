@@ -65,6 +65,10 @@ impl Dependency {
 
     pub fn is_vicehook(self) -> bool { matches!(self, Self::ViceHook | Self::Vice019 | Self::Vice018 | Self::Vice017 | Self::Vice016 | Self::Vice015 | Self::Vice014 | Self::Vice013) }
 
+    pub fn anchor(self) -> &'static str {
+        if self.is_vicehook() { "vicehook.dll" } else if self == Self::Nmvi { "nmvi.asi" } else { "vise_core.dll" }
+    }
+
     fn release(self) -> Release {
         match self {
             Self::ViceHook => Release {
@@ -173,17 +177,6 @@ impl Dependency {
                     from: package.payload_file(Path::new("LICENSE"))?,
                     to: PathBuf::from("licenses/ViceHook/LICENSE"),
                 });
-                if let Some(runner) = runner {
-                    let mut missing = Vec::with_capacity(plan.len());
-                    for file in plan {
-                        let dest = package::safe_target(&runner.engine, &file.to)?;
-                        if dest.is_file() && verify(&dest, &digest(&file.from)?)? {
-                            continue;
-                        }
-                        missing.push(file);
-                    }
-                    return Ok(missing);
-                }
                 Ok(plan)
             }
             Self::Vise | Self::Vise09 | Self::Vise08 | Self::Vise07 | Self::Vise062 | Self::Vise06 | Self::Vise052 => {

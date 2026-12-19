@@ -94,10 +94,28 @@ fn find_update_target(runner: &Runner, package: &Package) -> Option<UpdateTarget
         .filter(|f| !keep.contains(&f.to_string_lossy().replace('\\', "/").to_lowercase()))
         .collect();
     Some(UpdateTarget {
-        id,
+        id: id.clone(),
         name: current_name,
         removed,
+        owned: files_for_update(runner, &id),
     })
+}
+
+fn files_for_update(runner: &Runner, id: &str) -> Vec<PathBuf> {
+    library::inspect(runner).unwrap_or_default().into_iter().find(|r| r.id.as_deref() == Some(id)).map(|r| r.files).unwrap_or_default()
+}
+
+fn dependency_target(runner: &Runner, dep: Dependency, plan: &[File]) -> Result<Option<UpdateTarget>> {
+    let matches: Vec<_> = library::inspect(runner)?.into_iter().filter(|r| {
+        let title = r.title.to_lowercase();
+        let expected = if dep.is_vicehook() { "vicehook" } else if dep == Dependency::Nmvi { "nmvi" } else { "vise" };
+        r.id.is_some() && title.contains(expected) && r.files.iter().any(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(dep.anchor())))
+    }).collect();
+    anyhow::ensure!(matches.len() <= 1, "Mais de um registro possui esta dependência. Resolva os registros antes de substituir.");
+    let Some(row) = matches.into_iter().next() else { return Ok(None) };
+    let kept: Vec<_> = plan.iter().map(|f| f.to.to_string_lossy().replace('\\', "/").to_lowercase()).collect();
+    let removed = row.files.iter().filter(|p| !kept.contains(&p.to_string_lossy().replace('\\', "/").to_lowercase())).cloned().collect();
+    Ok(Some(UpdateTarget { id: row.id.unwrap(), name: row.title, removed, owned: row.files }))
 }
 
 struct Preview {
@@ -128,6 +146,7 @@ struct UpdateTarget {
     name: String,
     /// Arquivos do manifesto atual que o novo plano não mantém (saem na atualização).
     removed: Vec<PathBuf>,
+    owned: Vec<PathBuf>,
 }
 
 /// Remove do plano os arquivos que já pertencem ao carregador instalado
@@ -176,12 +195,10 @@ impl Preview {
             Some((release, _)) => release.plan(&package, runner),
             None => package.plan(destination, has_vise),
         };
-        let (plan, loader_skips) = prune_loader_files(
-            runner,
-            raw_plan,
-            update_of.as_ref().map(|u| u.id.as_str()),
-        );
-        let mut review = Self::review(runner, &plan, &package);
+        let (plan, loader_skips) = if dependency.is_some() { (raw_plan, Vec::new()) } else { prune_loader_files(
+            runner, raw_plan, update_of.as_ref().map(|u| u.id.as_str()),
+        ) };
+        let mut review = Self::review(runner, &plan, &package, update_of.as_ref());
         push_loader_skips(&mut review, &loader_skips);
         // Destino indicado pela ficha do catálogo (quando o pacote é conhecido).
         if let Some(entry) = &package.catalog {
@@ -243,15 +260,16 @@ impl Preview {
 
     /// Recalcula plano e revisão para o destino atual (e o carregador instalado).
     fn recompute(&mut self, runner: Option<&Runner>, vise: bool) {
-        let plan = self.package.plan(self.destination, vise);
-        let (plan, skips) = prune_loader_files(
-            runner,
-            plan,
-            self.update_of.as_ref().map(|u| u.id.as_str()),
-        );
+        let plan = match self.dependency.as_ref() {
+            Some((dep, _)) => dep.plan(&self.package, runner),
+            None => self.package.plan(self.destination, vise),
+        };
+        let (plan, skips) = if self.dependency.is_some() { (plan, Vec::new()) } else { prune_loader_files(
+            runner, plan, self.update_of.as_ref().map(|u| u.id.as_str()),
+        ) };
         self.plan = plan;
         self.loader_skips = skips;
-        self.review = Self::review(runner, &self.plan, &self.package);
+        self.review = Self::review(runner, &self.plan, &self.package, self.update_of.as_ref());
         push_loader_skips(&mut self.review, &self.loader_skips);
         self.publish_destination_hint();
     }
@@ -294,10 +312,11 @@ impl Preview {
         }
         self.publish_destination_hint();
     }
-    fn review(runner: Option<&Runner>, plan: &Result<Vec<File>>, package: &Package) -> compat::Review {
+    fn review(runner: Option<&Runner>, plan: &Result<Vec<File>>, package: &Package, update: Option<&UpdateTarget>) -> compat::Review {
         let mut review = match (runner, plan) {
             (Some(runner), Ok(plan)) => {
-                compat::review(runner, plan).unwrap_or_else(|err| compat::Review {
+                let skip = update.map(|u| u.owned.iter().map(|p| p.to_string_lossy().replace('\\', "/").to_lowercase()).collect()).unwrap_or_default();
+                compat::review_skipping(runner, plan, &skip).unwrap_or_else(|err| compat::Review {
                     blocked: vec![format!("{err:#}")],
                     warnings: Vec::new(),
                 })
@@ -601,9 +620,7 @@ impl App {
         self.preview = None;
         self.do_work(context, move || {
             let package = Package::open(&path)?;
-            let update_of = runner
-                .as_ref()
-                .and_then(|runner| find_update_target(runner, &package));
+            let update_of = runner.as_ref().and_then(|runner| find_update_target(runner, &package));
             Ok(Finished::Package(Box::new(Preview::new(
                 package,
                 runner.as_ref(),
@@ -626,9 +643,10 @@ impl App {
         self.suspended_preview = self.preview.take();
         self.do_work(context, move || {
             let (package, path) = release.download()?;
-            let update_of = runner
-                .as_ref()
-                .and_then(|runner| find_update_target(runner, &package));
+            let update_of = if let Some(runner) = runner.as_ref() {
+                let plan = release.plan(&package, Some(runner))?;
+                dependency_target(runner, release, &plan)?
+            } else { None };
             Ok(Finished::Package(Box::new(Preview::new(
                 package,
                 runner.as_ref(),
@@ -1634,13 +1652,18 @@ impl App {
                     };
                     ui::notice(
                         ui,
-                        &tr!(
-                            "Mod já instalado: {} — ATUALIZAR substitui a versão atual{}.",
-                            update.name,
-                            extra
-                        ),
+                        &if preview.dependency.is_some() {
+                            tr!("Dependência instalada: {} — a instalação substituirá os arquivos desta versão{}.", update.name, extra)
+                        } else { tr!("Mod já instalado: {} — ATUALIZAR substitui a versão atual{}.", update.name, extra) },
                         theme::WARNING,
                     );
+                    if preview.dependency.is_some() {
+                        if let Ok(plan) = &preview.plan {
+                            for file in plan.iter().filter(|f| update.owned.iter().any(|old| old.to_string_lossy().replace('\\', "/").eq_ignore_ascii_case(&f.to.to_string_lossy().replace('\\', "/")))) {
+                                ui::hint(ui, &tr!("Será substituído: {}", display_path(&file.to)));
+                            }
+                        }
+                    }
                 }
                 if !preview.review.blocked.is_empty() || !preview.review.warnings.is_empty() {
                     egui::ScrollArea::vertical()
@@ -1792,6 +1815,36 @@ impl App {
                 }
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod dependency_replacement_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requer releases locais ViceHook 0.14.2 e 0.19.0"]
+    fn upgrades_managed_vicehook_without_skipping_loader() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("larp.exe"), []).unwrap();
+        let runner = Runner::open(root.path()).unwrap();
+        let cache = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("Vice Mods/downloads");
+        let old = Package::open(&cache.join("ViceHook-0.14.2-windows-x64.zip")).unwrap();
+        let old_plan = Dependency::ViceHook.plan(&old, Some(&runner)).unwrap();
+        library::import_package(&runner, "ViceHook + ViceMenu 0.14.2".into(), &old_plan, old.identity(), true).unwrap();
+        let old_hash = library::hash(&runner.engine.join("mods/ViceHook.dll")).unwrap();
+        let new = Package::open(&cache.join("ViceHook-0.19.0-windows-x64.zip")).unwrap();
+        let new_plan = Dependency::Vice019.plan(&new, Some(&runner)).unwrap();
+        let target = dependency_target(&runner, Dependency::Vice019, &new_plan).unwrap().unwrap();
+        let id = target.id.clone();
+        let preview = Preview::new(new, Some(&runner), Some((Dependency::Vice019, cache.join("ViceHook-0.19.0-windows-x64.zip"))), Some(target));
+        assert!(preview.loader_skips.is_empty());
+        assert!(preview.review.blocked.is_empty(), "{:?}", preview.review.blocked);
+        let plan = preview.plan.unwrap();
+        assert!(plan.iter().any(|f| f.to == Path::new("mods/ViceHook.dll")));
+        library::update(&runner, &id, preview.name, &plan, preview.package.identity(), true).unwrap();
+        assert_ne!(library::hash(&runner.engine.join("mods/ViceHook.dll")).unwrap(), old_hash);
+        assert!(runner.engine.join("mods/ViceMenu.asi").is_file());
     }
 }
 
