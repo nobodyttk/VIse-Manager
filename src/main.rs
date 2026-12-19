@@ -645,11 +645,11 @@ impl App {
         let width = ui.max_rect().width();
 
         ui.horizontal(|ui| {
-            // Marca: "VICE" em branco, "MODS" no laranja, e logo abaixo a instalação
+            // Marca em branco e laranja, e logo abaixo a instalação
             // em vigor. A marca e a legenda ficam na mesma coluna, sem se sobrepor.
             let mut job = egui::text::LayoutJob::default();
-            job.append("VICE ", 0.0, ui::label_format(38.0, 700.0, theme::TEXT));
-            job.append("MODS", 0.0, ui::label_format(38.0, 700.0, theme::ACCENT));
+            job.append("VIse ", 0.0, ui::label_format(32.0, 700.0, theme::TEXT));
+            job.append("Manager", 0.0, ui::label_format(32.0, 700.0, theme::ACCENT));
             let galley = ui.painter().layout_job(job);
             ui.allocate_ui_with_layout(
                 Vec2::new(galley.size().x.max(360.0), galley.size().y + 26.0),
