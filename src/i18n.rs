@@ -691,6 +691,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Ignorado (já instalado por {}): {}", "Skipped (already installed by {}): {}"),
     ("Dependência instalada: {} — a instalação substituirá os arquivos desta versão{}.", "Installed dependency: {} — installation will replace the files from this version{}."),
     ("Será substituído: {}", "Will be replaced: {}"),
+    ("{} ARQUIVOS SERÃO SUBSTITUÍDOS", "{} FILES WILL BE REPLACED"),
     ("Escolha uma versão", "Choose a version"),
     ("Confira a compatibilidade com seu runner e mods.", "Check compatibility with your runner and mods."),
     ("DEPOIS", "LATER"),

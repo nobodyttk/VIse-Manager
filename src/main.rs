@@ -1589,6 +1589,12 @@ impl App {
                 selectable_galley(ui, title, theme::TEXT);
                 ui.add_space(10.0);
                 ui::divider(ui);
+                let available_height = (ctx.content_rect().height() - 150.0).max(120.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("import_dialog_content")
+                    .max_height(available_height)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
                 ui::section(ui, "NOME DO MOD");
                 ui.add(
                     egui::TextEdit::singleline(&mut preview.name)
@@ -1659,8 +1665,14 @@ impl App {
                     );
                     if preview.dependency.is_some() {
                         if let Ok(plan) = &preview.plan {
-                            for file in plan.iter().filter(|f| update.owned.iter().any(|old| old.to_string_lossy().replace('\\', "/").eq_ignore_ascii_case(&f.to.to_string_lossy().replace('\\', "/")))) {
-                                ui::hint(ui, &tr!("Será substituído: {}", display_path(&file.to)));
+                            let replaced: Vec<_> = plan.iter().filter(|f| update.owned.iter().any(|old| old.to_string_lossy().replace('\\', "/").eq_ignore_ascii_case(&f.to.to_string_lossy().replace('\\', "/")))).collect();
+                            if !replaced.is_empty() {
+                                ui::section(ui, &tr!("{} ARQUIVOS SERÃO SUBSTITUÍDOS", replaced.len()));
+                                egui::ScrollArea::vertical().id_salt("replaced_files").max_height(120.0).show(ui, |ui| {
+                                    for file in replaced {
+                                        ui::path(ui, display_path(&file.to), theme::MUTED);
+                                    }
+                                });
                             }
                         }
                     }
@@ -1770,6 +1782,7 @@ impl App {
                         ui::notice(ui, &format!("{err:#}"), theme::DANGER);
                     }
                 }
+                });
                 ui::divider(ui);
                 ui.horizontal(|ui| {
                     cancel = ui::button(ui, "CANCELAR", ui::Kind::Default, true, f32::NAN).clicked();
