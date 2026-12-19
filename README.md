@@ -4,6 +4,8 @@ VIse Manager is a Windows desktop application for managing GTA VI mods across su
 
 The manager was developed primarily for `.dll` and `.asi` mods and also supports mods distributed in script folders. More complex mods, such as Homestead, may not be compatible. Community mods do not all follow the same structure or installation process, so please review each mod's instructions before installing.
 
+The Windows executable is currently **not digitally signed**. Windows SmartScreen or antivirus software may display a warning for an unsigned or unfamiliar application, and some antivirus detections may be false positives. Treat each warning as a reason to verify the download and its source. You can also review the source code and build the application yourself.
+
 Contributions are welcome. Feel free to open a pull request with improvements, compatibility fixes or support for additional mod layouts. Every pull request will be reviewed by the maintainer for correctness and potentially malicious changes before it is merged.
 
 ## Features
