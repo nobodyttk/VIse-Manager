@@ -243,7 +243,7 @@ pub fn check_for(repo: &str) -> Result<UpdateInfo> {
             "-H",
             "X-GitHub-Api-Version: 2022-11-28",
             "-H",
-            concat!("User-Agent: Vice-Mods/", env!("CARGO_PKG_VERSION")),
+            concat!("User-Agent: VIse-Manager/", env!("CARGO_PKG_VERSION")),
         ])
         .arg(&api)
         .output()
@@ -284,7 +284,10 @@ fn info(source: &str, repo: &str, release: Release, current: &str) -> Result<Upd
         (matches.next().is_none() && file.name == name && allowed_url(&file.browser_download_url))
             .then_some(file)
     };
-    let zip = asset("vice-mods-win64.zip").or_else(|| asset("vice-mods.zip"));
+    let zip = asset("VIse-Manager-win64.zip")
+        .or_else(|| asset("VIse-Manager.zip"))
+        .or_else(|| asset("vice-mods-win64.zip"))
+        .or_else(|| asset("vice-mods.zip"));
     let sums = asset("SHA256SUMS.txt");
     let latest_version = tag[1..].to_owned();
     Ok(UpdateInfo {
@@ -378,6 +381,17 @@ mod tests {
             })
             .collect(),
         }
+    }
+
+    #[test]
+    fn new_release_name_is_detected_and_newer_version_notified() {
+        let mut release = fixture("v0.4.0");
+        release.assets[0].name = "VIse-Manager-win64.zip".into();
+        release.assets[0].browser_download_url = format!("https://github.com/{DEFAULT_REPO}/releases/download/v0.4.0/VIse-Manager-win64.zip");
+        let result = info("GitHub", DEFAULT_REPO, release, "0.3.2").unwrap();
+        assert!(result.update_available);
+        assert!(result.asset_url.unwrap().ends_with("/VIse-Manager-win64.zip"));
+        assert_eq!(releases_url("GitHub", DEFAULT_REPO), "https://api.github.com/repos/nobodyttk/VIse-Manager/releases/latest");
     }
 
     #[test]

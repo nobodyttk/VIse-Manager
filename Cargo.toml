@@ -3,6 +3,10 @@ name = "vice-mods"
 version = "0.3.2"
 edition = "2024"
 
+[[bin]]
+name = "VIse-Manager"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1"
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "accesskit", "x11", "clipboard"] }

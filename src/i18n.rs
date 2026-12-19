@@ -310,7 +310,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Carregador", "Loader"),
     ("Detectado na raiz", "Detected in root"),
     ("Add-on ReShade", "ReShade add-on"),
-    ("GERENCIADO PELO VICE MODS", "MANAGED BY VICE MODS"),
+    ("GERENCIADO PELO VISE MANAGER", "MANAGED BY VISE MANAGER"),
     ("INSTALADO FORA · PODE REGISTRAR", "INSTALLED OUTSIDE · CAN REGISTER"),
     ("INSTALADO FORA DO GERENCIADOR", "INSTALLED OUTSIDE THE MANAGER"),
     (
@@ -691,7 +691,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Ignorado (já instalado por {}): {}", "Skipped (already installed by {}): {}"),
     ("DEPOIS", "LATER"),
     ("VER RELEASES", "VIEW RELEASES"),
-    ("Nova versão do Vice Mods disponível: v{} (atual v{}). {}", "New Vice Mods version available: v{} (current v{}). {}"),
+    ("Nova versão do VIse Manager disponível: v{} (atual v{}). {}", "New VIse Manager version available: v{} (current v{}). {}"),
     ("Falha ao consultar atualização: {}", "Could not check for updates: {}"),
     ("O último release não é estável.", "The latest release is not stable."),
     ("Resposta de atualização inválida.", "Invalid update response."),

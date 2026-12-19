@@ -27,7 +27,7 @@ Install the Rust toolchain using [rustup](https://rustup.rs/) and the Visual Stu
 cargo build --release --locked
 ```
 
-The executable is `target\release\vice-mods.exe`. The embedded catalog files in `src/` are required at build time. Existing settings remain at `%LOCALAPPDATA%\Vice Mods`.
+The executable is `target\release\VIse-Manager.exe`. The embedded catalog files in `src/` are required at build time. Existing settings remain at `%LOCALAPPDATA%\Vice Mods`.
 
 ## Usage
 
@@ -40,6 +40,10 @@ cargo test --locked
 ```
 
 Tests marked as ignored require local fixtures or network access. See the source for their requirements.
+
+## Update notifications
+
+The application checks the latest stable GitHub Release from this repository when it starts. To notify users about a new version, update the package version in `Cargo.toml`, build the executable and publish a stable GitHub Release with a matching tag such as `v0.3.3`. Drafts, prereleases and ordinary commits do not trigger the notification. The program opens the release page for the user and does not replace itself automatically. The optional Windows release archive can be named `VIse-Manager-win64.zip`.
 
 ## Project status
 

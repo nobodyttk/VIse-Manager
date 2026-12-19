@@ -821,7 +821,7 @@ impl App {
         ui::notice(
             ui,
             &tr!(
-                "Nova versão do Vice Mods disponível: v{} (atual v{}). {}",
+                "Nova versão do VIse Manager disponível: v{} (atual v{}). {}",
                 info.latest_version,
                 info.current_version,
                 updates::release_summary(info)
@@ -957,7 +957,7 @@ impl App {
             .and_then(|id| self.confirm.as_ref().filter(|c| &c.id == id).map(|c| c.label));
         ui.horizontal(|ui| {
             let label = if row.id.is_some() {
-                "GERENCIADO PELO VICE MODS"
+                "GERENCIADO PELO VISE MANAGER"
             } else if row.can_register {
                 "INSTALADO FORA · PODE REGISTRAR"
             } else {
