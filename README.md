@@ -1,0 +1,42 @@
+# VIse Manager
+
+VIse Manager is a Windows desktop application for managing GTA VI mods across supported community runners, including Larp More Better, VODKA, VIctory and Darner.
+
+## Features
+
+- Browse managed mods and detect files installed outside the manager.
+- Preview package destinations, known dependencies and potential conflicts before importing.
+- Import archives, folders and individual plugins or scripts.
+- Enable and disable managed mods while checking for external changes.
+- Download selected official dependencies with SHA-256 verification.
+- Launch supported runners and review diagnostic information.
+
+Compatibility depends on the mod, runner and game version. The built-in catalog identifies some packages by their exact hash. Other versions and unknown packages require review of the author's instructions. Console packages, save editors and external tools may require separate workflows.
+
+## Build on Windows
+
+Install the Rust toolchain using [rustup](https://rustup.rs/) and the Visual Studio C++ build tools. Windows `tar.exe` is used for archive handling.
+
+```powershell
+cargo build --release --locked
+```
+
+The executable is `target\release\vice-mods.exe`. The embedded catalog files in `src/` are required at build time. Existing settings remain at `%LOCALAPPDATA%\Vice Mods`.
+
+## Usage
+
+Open the application, select a supported runner installation and import a package. Check the preview and the author's requirements before installing. Close the game before changing managed files. Existing files and reserved destinations are protected against automatic overwrites.
+
+## Tests
+
+```powershell
+cargo test --locked
+```
+
+Tests marked as ignored require local fixtures or network access. See the source for their requirements.
+
+## Project status
+
+This project is under active development. Compatibility checks do not cover every mod or runtime combination. Confirm compatibility and keep backups of game data and user settings.
+
+VIse Manager is an independent community project and is not affiliated with Rockstar Games or Take-Two Interactive.

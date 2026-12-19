@@ -1,0 +1,1975 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod compat;
+mod dependencies;
+mod diagnostics;
+mod i18n;
+mod library;
+mod logs;
+mod notes;
+mod package;
+mod theme;
+mod ui;
+mod updates;
+mod waves;
+
+use anyhow::Result;
+use dependencies::Dependency;
+use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
+use library::{Row, Runner, Status};
+use package::{Destination, File, Package};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::mpsc::{self, Receiver, TryRecvError},
+};
+
+const TITLE: &str = "VIse Manager";
+
+fn prefs_path() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(|path| PathBuf::from(path).join("Vice Mods").join("runner.json"))
+}
+
+fn saved_runner() -> Option<Runner> {
+    let data = fs::read(prefs_path()?).ok()?;
+    Runner::open(&serde_json::from_slice::<PathBuf>(&data).ok()?).ok()
+}
+
+fn lang_path() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|path| PathBuf::from(path).join("Vice Mods").join("lang.txt"))
+}
+
+fn saved_lang() -> i18n::Lang {
+    lang_path()
+        .and_then(|path| fs::read_to_string(path).ok())
+        .and_then(|code| i18n::Lang::from_code(&code))
+        .unwrap_or(i18n::Lang::En)
+}
+
+fn remember_lang(lang: i18n::Lang) -> Result<()> {
+    if let Some(path) = lang_path() {
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(path, lang.code())?;
+    }
+    Ok(())
+}
+
+fn remember(runner: &Runner) -> Result<()> {
+    if let Some(path) = prefs_path() {
+        fs::create_dir_all(path.parent().unwrap())?;
+        let tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
+        serde_json::to_writer(tmp.as_file(), &runner.engine)?;
+        tmp.persist(path)?;
+    }
+    Ok(())
+}
+
+fn display_path(path: &Path) -> String {
+    let path = path.to_string_lossy();
+    path.strip_prefix(r"\\?\").unwrap_or(&path).to_owned()
+}
+
+/// Procura um mod gerenciado que corresponde a este pacote e devolve o alvo de
+/// atualização (id, nome e arquivos antigos fora do novo plano).
+fn find_update_target(runner: &Runner, package: &Package) -> Option<UpdateTarget> {
+    let identity = package.identity();
+    let name = package
+        .catalog
+        .as_ref()
+        .map(|e| e.nome.clone())
+        .unwrap_or_else(|| package.name.clone());
+    let plan_paths: Vec<PathBuf> = package
+        .plan(Destination::Auto, runner.vise())
+        .map(|plan| plan.iter().map(|f| f.to.clone()).collect())
+        .unwrap_or_default();
+    let (id, current_name, files) =
+        library::update_target(runner, &name, &identity, &plan_paths).ok()??;
+    let keep: Vec<String> = plan_paths
+        .iter()
+        .map(|p| p.to_string_lossy().replace('\\', "/").to_lowercase())
+        .collect();
+    let removed = files
+        .into_iter()
+        .filter(|f| !keep.contains(&f.to_string_lossy().replace('\\', "/").to_lowercase()))
+        .collect();
+    Some(UpdateTarget {
+        id,
+        name: current_name,
+        removed,
+    })
+}
+
+struct Preview {
+    package: Package,
+    name: String,
+    destination: Destination,
+    plan: Result<Vec<File>>,
+    review: compat::Review,
+    dependency: Option<(Dependency, PathBuf)>,
+    /// Sugestão lida do README/INSTALL do pacote ou do texto colado pelo usuário.
+    notes: notes::Notes,
+    /// De onde veio a sugestão automática (ex.: "README.md").
+    notes_source: Option<String>,
+    /// Caixa "Installation" editável pelo usuário (tutorial colado).
+    installation: String,
+    /// Já aplicou a sugestão automática no combo de destino?
+    notes_applied: bool,
+    /// Registro gerenciado que este pacote atualiza (mesmo nome), se houver.
+    update_of: Option<UpdateTarget>,
+    /// Arquivos ignorados por já serem do carregador instalado (path, dono).
+    loader_skips: Vec<(PathBuf, String)>,
+}
+
+/// Mod gerenciado identificado como o mesmo pacote que está sendo importado.
+#[derive(Clone, Debug)]
+struct UpdateTarget {
+    id: String,
+    name: String,
+    /// Arquivos do manifesto atual que o novo plano não mantém (saem na atualização).
+    removed: Vec<PathBuf>,
+}
+
+/// Remove do plano os arquivos que já pertencem ao carregador instalado
+/// (VISE/ViceHook etc.): eles não podem ser sobrescritos por um mod comum,
+/// mas também não devem bloquear a importação do resto do pacote.
+fn prune_loader_files(
+    runner: Option<&Runner>,
+    plan: Result<Vec<File>>,
+    skip_record: Option<&str>,
+) -> (Result<Vec<File>>, Vec<(PathBuf, String)>) {
+    let (Ok(plan), Some(runner)) = (&plan, runner) else {
+        return (plan, Vec::new());
+    };
+    let skips = library::loader_owned(runner, plan, skip_record).unwrap_or_default();
+    if skips.is_empty() {
+        return (Ok(plan.clone()), skips);
+    }
+    let kept: Vec<File> = plan
+        .iter()
+        .filter(|f| !skips.iter().any(|(p, _)| p == &f.to))
+        .cloned()
+        .collect();
+    (Ok(kept), skips)
+}
+
+fn push_loader_skips(review: &mut compat::Review, skips: &[(PathBuf, String)]) {
+    for (path, owner) in skips {
+        review.warnings.push(tr!(
+            "Ignorado (já instalado por {}): {}",
+            owner,
+            display_path(path)
+        ));
+    }
+}
+
+impl Preview {
+    fn new(
+        package: Package,
+        runner: Option<&Runner>,
+        dependency: Option<(Dependency, PathBuf)>,
+        update_of: Option<UpdateTarget>,
+    ) -> Self {
+        let destination = Destination::Auto;
+        let has_vise = runner.is_some_and(Runner::vise);
+        let raw_plan = match &dependency {
+            Some((release, _)) => release.plan(&package, runner),
+            None => package.plan(destination, has_vise),
+        };
+        let (plan, loader_skips) = prune_loader_files(
+            runner,
+            raw_plan,
+            update_of.as_ref().map(|u| u.id.as_str()),
+        );
+        let mut review = Self::review(runner, &plan, &package);
+        push_loader_skips(&mut review, &loader_skips);
+        // Destino indicado pela ficha do catálogo (quando o pacote é conhecido).
+        if let Some(entry) = &package.catalog {
+            let dest = entry.destinos.to_lowercase();
+            let catalog_dest = if dest.contains("plugins") {
+                Some("PLUGINS")
+            } else if dest.contains("pasta mods")
+                || dest.contains("mods/")
+                || dest.contains("mods\\")
+                || dest.contains("vicemenu")
+            {
+                Some("MODS")
+            } else if dest.contains("scripts") {
+                Some("SCRIPTS")
+            } else {
+                None
+            };
+            if let Some(forced) = catalog_dest
+                && plan.as_ref().is_ok_and(|p| p.iter().any(|f| !package::is_document(&f.to)))
+            {
+                review.warnings.push(tr!(
+                    "Destino indicado pela ficha {}: {} (sugestão).",
+                    entry.id, forced
+                ));
+            }
+        }
+        if matches!(&dependency, Some((Dependency::ViceHook, _)))
+            && let Some(runner) = runner
+        {
+            match library::vicehook_host_change(runner) {
+                Ok(Some(_)) => review.warnings.push("O env.ini do Larp More Better receberá LARP_PLUGIN_HOST=ViceHook.dll. O VISE permanece com seu proxy atual.".into()),
+                Ok(None) => {}
+                Err(err) => review.blocked.push(format!("{err:#}")),
+            }
+        }
+        // README/INSTALL do pacote: usa o texto de instalação antes de qualquer palpite.
+        let (package_notes, package_source) = notes::from_package(&package, has_vise);
+        let name = dependency
+            .as_ref()
+            .map(|(release, _)| release.label().to_owned())
+            .unwrap_or_else(|| package.name.clone());
+        let mut preview = Self {
+            name,
+            package,
+            destination,
+            plan,
+            review,
+            dependency,
+            notes: package_notes,
+            notes_source: package_source,
+            installation: String::new(),
+            notes_applied: false,
+            update_of,
+            loader_skips,
+        };
+        preview.publish_destination_hint();
+        preview
+    }
+
+    /// Recalcula plano e revisão para o destino atual (e o carregador instalado).
+    fn recompute(&mut self, runner: Option<&Runner>, vise: bool) {
+        let plan = self.package.plan(self.destination, vise);
+        let (plan, skips) = prune_loader_files(
+            runner,
+            plan,
+            self.update_of.as_ref().map(|u| u.id.as_str()),
+        );
+        self.plan = plan;
+        self.loader_skips = skips;
+        self.review = Self::review(runner, &self.plan, &self.package);
+        push_loader_skips(&mut self.review, &self.loader_skips);
+        self.publish_destination_hint();
+    }
+
+    /// Coloca no review a sugestão de destino atual (texto colado > README do pacote).
+    fn publish_destination_hint(&mut self) {
+        self.review.warnings.retain(|w| {
+            !w.starts_with("Destino do mod (") && !w.starts_with("Mod destination (")
+        });
+        if let Some(reason) = &self.notes.reason {
+            let source = match &self.notes_source {
+                Some(file) => tr!("lido de {}", file),
+                None => tr!("lido do texto de instalação"),
+            };
+            self.review
+                .warnings
+                .push(tr!("Destino do mod ({}): {}", source, i18n::t(reason)));
+        }
+    }
+
+    /// Aplica (ou remove, se o texto ficar vazio) a sugestão do texto de instalação.
+    /// A caixa tem prioridade sobre o README do pacote.
+    fn apply_installation(&mut self, vise: bool) {
+        let files: Vec<PathBuf> = match &self.plan {
+            Ok(plan) => plan
+                .iter()
+                .filter(|f| !package::is_document(&f.to))
+                .map(|f| f.to.clone())
+                .collect(),
+            Err(_) => Vec::new(),
+        };
+        let text = self.installation.trim();
+        if text.is_empty() {
+            let (notes, source) = notes::from_package(&self.package, vise);
+            self.notes = notes;
+            self.notes_source = source;
+        } else {
+            self.notes = notes::interpret(text, &files, vise);
+            self.notes_source = None;
+        }
+        self.publish_destination_hint();
+    }
+    fn review(runner: Option<&Runner>, plan: &Result<Vec<File>>, package: &Package) -> compat::Review {
+        let mut review = match (runner, plan) {
+            (Some(runner), Ok(plan)) => {
+                compat::review(runner, plan).unwrap_or_else(|err| compat::Review {
+                    blocked: vec![format!("{err:#}")],
+                    warnings: Vec::new(),
+                })
+            }
+            _ => compat::Review::default(),
+        };
+        if let Some(entry) = &package.catalog {
+            let how = match package.catalog_match {
+                Some("arquivo") => "reconhecida pelos arquivos do pacote",
+                Some("nome") => "reconhecida pelo nome do pacote",
+                Some("pasta") => "reconhecida pela pasta",
+                _ => "reconhecida pelo hash do ZIP",
+            };
+            review.warnings.push(tr!(
+                "Ficha LC {} ({}) — {}\nDependências declaradas: {}\nDestino indicado: {}\nConflitos relatados: {}",
+                entry.id,
+                i18n::t(how),
+                entry.nome,
+                i18n::data(&entry.dependencias),
+                i18n::data(&entry.destinos),
+                i18n::data(&entry.conflitos)
+            ));
+            // Dependências declaradas na ficha que precisam de carregador ausente viram bloqueio,
+            // não só aviso (ex.: ficha exige VISE e não há VISE no runner/plano).
+            if let (Some(runner), Ok(plan)) = (runner, plan) {
+                let req = entry.dependencias.to_lowercase();
+                let triagem = entry.triagem.to_lowercase();
+                // Fichas de save/mídia/console/ferramenta não são "mods importáveis": o texto de
+                // dependências descreve o uso do jogo, não um carregador. Não bloquear por isso.
+                let mod_like = triagem == "importavel" || triagem == "confere" || triagem == "manual";
+                let in_plan = |n: &str| {
+                    plan.iter().any(|f| {
+                        f.to.file_name()
+                            .is_some_and(|x| x.to_string_lossy().eq_ignore_ascii_case(n))
+                    })
+                };
+                let has_vise = runner.vise() || in_plan("vise_core.dll");
+                // ViceHook na pasta mods exige ViceMenu junto (bloqueio até o loader estar completo).
+                let has_hook = (runner.vicehook() && !runner.vice_menu_folders().is_empty())
+                    || (in_plan("ViceHook.dll") && in_plan("ViceMenu.asi"));
+                let needs = |k: &str| req.contains(k);
+                // Save/mídia/console/ferramenta: o texto de dependências descreve o uso do jogo,
+                // não um carregador. Segue só com os avisos (texto da ficha).
+                if mod_like {
+                    if needs("vise") && !needs("visehook") && !has_vise {
+                        review.blocked.push(tr!(
+                            "Ficha {} exige VISE, que não foi detectado nesta instalação (nem no pacote). Instale o VISE antes.",
+                            entry.id
+                        ));
+                    }
+                    if (needs("vicehook") || needs("vicemenu")) && !has_hook {
+                        review.blocked.push(tr!(
+                            "Ficha {} exige ViceHook/ViceMenu, que não foram detectados nesta instalação (nem no pacote).",
+                            entry.id
+                        ));
+                    }
+                    if needs("kerosene")
+                        && !in_plan("Kerosene.asi")
+                        && !runner.engine.join("mods/Kerosene.asi").is_file()
+                        && !runner.engine.join("plugins/Kerosene.asi").is_file()
+                    {
+                        review.warnings.push(tr!(
+                            "Ficha {} é um addon/plugin Kerosene, mas Kerosene.asi não foi encontrado em mods nem plugins.",
+                            entry.id
+                        ));
+                    }
+                }
+            }
+        }
+        review
+    }
+}
+
+enum Finished {
+    Package(Box<Preview>),
+    Updated(&'static str),
+}
+
+/// Ação pendente de confirmação (segundo clique) para ativar, desativar ou excluir.
+struct Confirm {
+    id: String,
+    enable: bool,
+    label: &'static str,
+}
+impl Confirm {
+    fn toggle(id: &str, enable: bool) -> Self {
+        Self {
+            id: id.to_owned(),
+            enable,
+            label: if enable { "Ativar" } else { "Desativar" },
+        }
+    }
+    fn delete(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            enable: false,
+            label: "Excluir definitivamente",
+        }
+    }
+}
+
+struct App {
+    runner: Option<Runner>,
+    rows: Vec<Row>,
+    selected: Option<usize>,
+    query: String,
+    preview: Option<Preview>,
+    suspended_preview: Option<Preview>,
+    worker: Option<Receiver<Result<Finished>>>,
+    message: Option<(bool, String)>,
+    installed_warnings: Vec<String>,
+    diagnostics: diagnostics::Diagnostics,
+    confirm: Option<Confirm>,
+    delete_plan: Option<library::DeletionPlan>,
+    tab: Tab,
+    log_book: logs::LogBook,
+    log_pick: Option<usize>,
+    lang: i18n::Lang,
+    /// Consulta de atualização em andamento (thread separada do `worker`).
+    update_worker: Option<Receiver<Result<updates::UpdateInfo>>>,
+    /// Última consulta de atualização concluída (Some = aviso disponível).
+    update_info: Option<updates::UpdateInfo>,
+    /// Versão que o usuário marcou "Depois" nesta sessão (não mostra mais o aviso).
+    update_later: Option<String>,
+    /// Já pediu a consulta automática na abertura?
+    update_checked: bool,
+    /// Última verificação de "jogo aberto" (só para o rótulo do botão).
+    game_open: bool,
+    /// Último instante em que `game_open` foi consultado.
+    game_open_at: Option<std::time::Instant>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Mods,
+    Logs,
+}
+
+impl App {
+    fn new(context: &egui::Context, runner: Option<Runner>) -> Self {
+        theme::install_fonts(context);
+        theme::apply(context);
+        let lang = saved_lang();
+        i18n::set_lang(lang);
+        let mut app = Self {
+            runner,
+            rows: Vec::new(),
+            selected: None,
+            query: String::new(),
+            preview: None,
+            suspended_preview: None,
+            worker: None,
+            message: None,
+            installed_warnings: Vec::new(),
+            diagnostics: diagnostics::Diagnostics::default(),
+            confirm: None,
+            delete_plan: None,
+            tab: Tab::Mods,
+            log_book: logs::LogBook::default(),
+            log_pick: None,
+            lang,
+            update_worker: None,
+            update_info: None,
+            update_later: None,
+            update_checked: false,
+            game_open: false,
+            game_open_at: None,
+        };
+        app.refresh();
+        app
+    }
+
+    fn refresh(&mut self) {
+        if let Some(runner) = &self.runner {
+            let prior = self
+                .selected
+                .and_then(|i| self.rows.get(i))
+                .map(|row| (row.id.clone(), row.title.clone()));
+            match library::inspect(runner) {
+                Ok(rows) => {
+                    self.rows = rows;
+                    self.diagnostics = diagnostics::Diagnostics::read(runner);
+                    self.installed_warnings = compat::inventory(runner)
+                        .map(|v| v.warnings)
+                        .unwrap_or_default();
+                    if self.tab == Tab::Logs {
+                        self.log_book = logs::LogBook::read(runner);
+                    }
+                    self.selected = prior
+                        .and_then(|(id, title)| {
+                            self.rows.iter().position(|row| {
+                                (id.is_some() && row.id == id) || row.title == title
+                            })
+                        })
+                        .or_else(|| (!self.rows.is_empty()).then_some(0));
+                }
+                Err(err) => self.message = Some((true, format!("{err:#}"))),
+            }
+        }
+    }
+
+    fn choose_runner(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(tr!("Pasta da engine ou da instalação"))
+            .pick_folder()
+        else {
+            return;
+        };
+        match Runner::open(&path) {
+            Ok(runner) => {
+                self.message = remember(&runner)
+                    .err()
+                    .map(|err| (true, format!("{err:#}")));
+                self.runner = Some(runner);
+                self.preview = None;
+                self.selected = None;
+                self.rows.clear();
+                self.refresh();
+            }
+            Err(err) => self.message = Some((true, format!("{err:#}"))),
+        }
+    }
+
+    fn do_work(
+        &mut self,
+        context: &egui::Context,
+        work: impl FnOnce() -> Result<Finished> + Send + 'static,
+    ) {
+        let (tx, rx) = mpsc::channel();
+        self.worker = Some(rx);
+        self.message = None;
+        let context = context.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(work());
+            context.request_repaint();
+        });
+    }
+
+    /// Atualiza (a cada 2 s) se o jogo da instalação atual está aberto, só para
+    /// o rótulo do botão JOGAR/EM EXECUÇÃO. A checagem usa `tasklist` e sai do
+    /// caminho rápido quando nada mudou.
+    fn poll_game_state(&mut self) {
+        let due = self
+            .game_open_at
+            .is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(2));
+        if !due {
+            return;
+        }
+        self.game_open_at = Some(std::time::Instant::now());
+        self.game_open = self
+            .runner
+            .as_ref()
+            .and_then(|runner| library::is_game_running(runner).ok())
+            .unwrap_or(false);
+    }
+
+    /// Consulta o GitHub em segundo plano para saber se há uma versão nova
+    /// do Vice Mods (uma vez por abertura, sem travar a interface).
+    fn maybe_check_update(&mut self, context: &egui::Context) {
+        if self.update_checked || self.update_worker.is_some() {
+            return;
+        }
+        self.update_checked = true;
+        let (tx, rx) = mpsc::channel();
+        self.update_worker = Some(rx);
+        let context = context.clone();
+        let repo = updates::repo();
+        std::thread::spawn(move || {
+            let _ = tx.send(updates::check_for(&repo));
+            context.request_repaint();
+        });
+    }
+
+    fn update_work(&mut self) {
+        let Some(worker) = &self.worker else {
+            return;
+        };
+        let result = match worker.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err(anyhow::anyhow!("A operação foi interrompida.")),
+        };
+        self.worker = None;
+        match result {
+            Ok(Finished::Package(p)) => self.preview = Some(*p),
+            Ok(Finished::Updated(message)) => {
+                self.message = Some((false, message.into()));
+                self.refresh();
+                self.resume_preview();
+            }
+            Err(err) => {
+                self.message = Some((true, format!("{err:#}")));
+                self.refresh();
+                self.resume_preview();
+            }
+        }
+    }
+
+    fn open_package(&mut self, context: &egui::Context, path: PathBuf) {
+        let runner = self.runner.clone();
+        self.preview = None;
+        self.do_work(context, move || {
+            let package = Package::open(&path)?;
+            let update_of = runner
+                .as_ref()
+                .and_then(|runner| find_update_target(runner, &package));
+            Ok(Finished::Package(Box::new(Preview::new(
+                package,
+                runner.as_ref(),
+                None,
+                update_of,
+            ))))
+        });
+    }
+
+    fn resume_preview(&mut self) {
+        if let Some(mut preview) = self.suspended_preview.take() {
+            let vise = self.runner.as_ref().is_some_and(Runner::vise);
+            preview.recompute(self.runner.as_ref(), vise);
+            self.preview = Some(preview);
+        }
+    }
+
+    fn fetch_dependency(&mut self, context: &egui::Context, release: Dependency) {
+        let runner = self.runner.clone();
+        self.suspended_preview = self.preview.take();
+        self.do_work(context, move || {
+            let (package, path) = release.download()?;
+            let update_of = runner
+                .as_ref()
+                .and_then(|runner| find_update_target(runner, &package));
+            Ok(Finished::Package(Box::new(Preview::new(
+                package,
+                runner.as_ref(),
+                Some((release, path)),
+                update_of,
+            ))))
+        });
+    }
+
+    /// Cabeçalho: marca, instalação ativa e a faixa de navegação com as ações.
+    fn banner(&mut self, ui: &mut egui::Ui) {
+        let busy = self.worker.is_some();
+        let left = ui.max_rect().left();
+        let width = ui.max_rect().width();
+
+        ui.horizontal(|ui| {
+            // Marca: "VICE" em branco, "MODS" no laranja, e logo abaixo a instalação
+            // em vigor. A marca e a legenda ficam na mesma coluna, sem se sobrepor.
+            let mut job = egui::text::LayoutJob::default();
+            job.append("VICE ", 0.0, ui::label_format(38.0, 700.0, theme::TEXT));
+            job.append("MODS", 0.0, ui::label_format(38.0, 700.0, theme::ACCENT));
+            let galley = ui.painter().layout_job(job);
+            ui.allocate_ui_with_layout(
+                Vec2::new(galley.size().x.max(360.0), galley.size().y + 26.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    selectable_galley(ui, galley.clone(), theme::TEXT);
+                    ui.add_space(3.0);
+                    let (first, second) = match &self.runner {
+                        Some(runner) => installation_line(runner),
+                        None => ("NENHUMA INSTALAÇÃO".to_owned(), "SELECIONE A PASTA DO JOGO".to_owned()),
+                    };
+                    for line in [first, second] {
+                        let galley = ui.painter().layout_no_wrap(
+                            line,
+                            theme::label(10.0),
+                            theme::MUTED,
+                        );
+                        selectable_galley(ui, galley, theme::MUTED);
+                        ui.add_space(1.0);
+                    }
+                },
+            );
+
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Max), |ui| {
+                ui.add_space(12.0);
+                if ui::button(ui, "TROCAR INSTALAÇÃO", ui::Kind::Default, !busy, f32::NAN)
+                    .clicked()
+                {
+                    self.choose_runner();
+                }
+                ui.add_space(4.0);
+                match &self.runner {
+                    Some(_) => {
+                        ui::badge(ui, "INSTALAÇÃO ATIVA", theme::SUCCESS);
+                        ui::dot(ui, theme::SUCCESS);
+                    }
+                    None => {
+                        ui::badge(ui, "SEM INSTALAÇÃO", theme::WARNING);
+                        ui::dot(ui, theme::WARNING);
+                    }
+                };
+            });
+        });
+
+        // Faixa de navegação: abas à esquerda, ações à direita.
+        ui.add_space(4.0);
+        let top = ui.cursor().top();
+        ui.painter().rect_filled(
+            egui::Rect::from_min_size(
+                egui::Pos2::new(left, top),
+                Vec2::new(width, 1.0),
+            ),
+            0,
+            theme::HAIRLINE,
+        );
+        ui.add_space(1.0);
+        ui.horizontal(|ui| {
+            if ui::tab(ui, "BIBLIOTECA", 0, self.tab == Tab::Mods).clicked() {
+                self.tab = Tab::Mods;
+            }
+            ui.add_space(10.0);
+            let clues = self.log_book.total_clues();
+            if ui::tab(ui, "LOGS", clues, self.tab == Tab::Logs).clicked() {
+                self.tab = Tab::Logs;
+                if let Some(runner) = &self.runner {
+                    self.log_book = logs::LogBook::read(runner);
+                    self.log_pick = None;
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let enabled = self.runner.is_some() && !busy;
+                if ui::button(ui, "ATUALIZAR", ui::Kind::Default, enabled, f32::NAN).clicked() {
+                    self.refresh();
+                    // Reconsulta a versão nova do Vice Mods junto com a atualização da lista.
+                    self.update_checked = false;
+                }
+                let mut release = None;
+                let menu = ui::button(ui, "DEPENDÊNCIAS", ui::Kind::Default, enabled, f32::NAN);
+                egui::Popup::menu(&menu).show(|ui| {
+                    ui.set_min_width(280.0);
+                    for choice in Dependency::ALL {
+                        if ui.button(i18n::t(choice.label())).clicked() {
+                            release = Some(choice);
+                        }
+                    }
+                });
+                if ui::button(ui, "IMPORTAR PASTA", ui::Kind::Default, enabled, f32::NAN).clicked()
+                    && let Some(path) = rfd::FileDialog::new()
+                        .set_title(tr!("Importar pasta de mod"))
+                        .pick_folder()
+                {
+                    self.open_package(ui.ctx(), path);
+                }
+                if ui::button(ui, "IMPORTAR MOD", ui::Kind::Primary, enabled, f32::NAN).clicked()
+                    && let Some(path) = rfd::FileDialog::new()
+                        .set_title(tr!("Importar mod"))
+                        .add_filter(
+                            &tr!("Pacotes"),
+                            &["zip", "7z", "rar", "tar", "gz", "tgz", "xz", "bz2"],
+                        )
+                        .add_filter(
+                            &tr!("Arquivos de mod"),
+                            &["asi", "dll", "luau", "lua", "js", "mjs", "addon", "addon64"],
+                        )
+                        .pick_file()
+                {
+                    self.open_package(ui.ctx(), path);
+                }
+                if let Some(choice) = release {
+                    self.fetch_dependency(ui.ctx(), choice);
+                }
+                if busy {
+                    ui.spinner();
+                }
+                ui.add_space(2.0);
+                let next = match self.lang {
+                    i18n::Lang::En => i18n::Lang::Pt,
+                    i18n::Lang::Pt => i18n::Lang::En,
+                };
+                let lang_button = ui::button(ui, self.lang.label(), ui::Kind::Default, true, f32::NAN);
+                if lang_button.on_hover_text("Idioma / Language").clicked() {
+                    self.lang = next;
+                    i18n::set_lang(next);
+                    let _ = remember_lang(next);
+                }
+            });
+        });
+        let bottom = ui.cursor().top() - 1.0;
+        ui.painter().rect_filled(
+            egui::Rect::from_min_size(
+                egui::Pos2::new(left, bottom),
+                Vec2::new(width, 1.0),
+            ),
+            0,
+            theme::HAIRLINE,
+        );
+        ui.add_space(10.0);
+
+        if let Some((error, message)) = &self.message {
+            let color = if *error { theme::DANGER } else { theme::SUCCESS };
+            ui::notice(ui, message, color);
+            ui.add_space(6.0);
+        }
+        self.update_banner(ui);
+        if !self.installed_warnings.is_empty() {
+            ui::section(ui, &tr!("CONFLITOS NA BIBLIOTECA ({})", self.installed_warnings.len()));
+            egui::ScrollArea::vertical()
+                .id_salt("installed-warnings")
+                .max_height(110.0)
+                .show(ui, |ui| {
+                    for warning in &self.installed_warnings {
+                        ui::notice(ui, warning, theme::WARNING);
+                    }
+                });
+            ui.add_space(6.0);
+        }
+    }
+
+    /// Aviso de nova versão do Vice Mods: "Há uma nova versão (vX.Y.Z)" com
+    /// resumo das notas e botões "Depois" / "Ver releases".
+    fn update_banner(&mut self, ui: &mut egui::Ui) {
+        let Some(info) = &self.update_info else { return };
+        if !info.update_available {
+            return;
+        }
+        if self.update_later.as_deref() == Some(info.latest_version.as_str()) {
+            return;
+        }
+        ui::notice(
+            ui,
+            &tr!(
+                "Nova versão do Vice Mods disponível: v{} (atual v{}). {}",
+                info.latest_version,
+                info.current_version,
+                updates::release_summary(info)
+            ),
+            theme::ACCENT,
+        );
+        let mut later = false;
+        let mut open = false;
+        ui.horizontal(|ui| {
+            if ui::button(ui, "DEPOIS", ui::Kind::Default, true, f32::NAN).clicked() {
+                later = true;
+            }
+            if ui::button(ui, "VER RELEASES", ui::Kind::Primary, true, f32::NAN).clicked() {
+                open = true;
+            }
+        });
+        if later {
+            self.update_later = Some(info.latest_version.clone());
+        }
+        if open {
+            let _ = updates::open(&info.release_url);
+        }
+        ui.add_space(6.0);
+    }
+
+    /// Colunas da biblioteca: lista, ficha do mod e ações.
+    fn library_view(&mut self, ui: &mut egui::Ui, busy: bool) {
+        let (sidebar, middle, detail) = library_columns(ui.available_width());
+        let height = ui.available_height();
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::GUTTER;
+            ui.allocate_ui_with_layout(
+                Vec2::new(sidebar, height),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| card(ui, |ui| self.inventory(ui)),
+            );
+            ui.allocate_ui_with_layout(
+                Vec2::new(middle, height),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| card(ui, |ui| self.details(ui, busy)),
+            );
+            ui.allocate_ui_with_layout(
+                Vec2::new(detail, height),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| card(ui, |ui| self.actions(ui, busy)),
+            );
+        });
+    }
+
+    fn inventory(&mut self, ui: &mut egui::Ui) {
+        ui::section(ui, "BIBLIOTECA");
+        ui.add_space(2.0);
+        ui::search(ui, &mut self.query);
+        ui.add_space(2.0);
+        ui::divider(ui);
+        let query = self.query.trim().to_lowercase();
+        let mut shown = 0;
+        ui::scroll("library").show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (index, row) in self.rows.iter().enumerate() {
+                if !row.title.to_lowercase().contains(&query)
+                    && !row
+                        .files
+                        .iter()
+                        .any(|p| p.to_string_lossy().to_lowercase().contains(&query))
+                {
+                    continue;
+                }
+                shown += 1;
+                let (status, color) =
+                    if row.status == Status::Enabled && self.diagnostics.for_files(&row.files).next().is_some() {
+                        (tr!("Falha no log"), theme::WARNING)
+                    } else {
+                        (row.status.label(), status_color(row.status))
+                    };
+                let origin = i18n::t(row.origin);
+                let meta = format!("{} · {}", origin.to_uppercase(), status.to_uppercase());
+                let meta = if row.origin == "Gerenciado" {
+                    status.to_uppercase()
+                } else {
+                    meta
+                };
+                if ui::library_row(
+                    ui,
+                    egui::Id::unique(("row", index)),
+                    &row.title,
+                    &meta,
+                    color,
+                    self.selected == Some(index),
+                )
+                .clicked()
+                {
+                    self.selected = Some(index);
+                }
+            }
+            if shown == 0 {
+                ui.add_space(18.0);
+                let text = if self.rows.is_empty() {
+                    "Nenhum mod detectado."
+                } else {
+                    "Nenhum resultado."
+                };
+                ui::hint(ui, text);
+            }
+        });
+    }
+
+    fn details(&mut self, ui: &mut egui::Ui, busy: bool) {
+        let Some(row) = self
+            .selected
+            .and_then(|index| self.rows.get(index))
+            .cloned()
+        else {
+            if self.runner.is_some() {
+                ui::empty_state(
+                    ui,
+                    "BIBLIOTECA",
+                    "Selecione um mod na lista para ver arquivos, dependências e ações.",
+                );
+            } else {
+                ui::empty_state(
+                    ui,
+                    "SELECIONE A INSTALAÇÃO",
+                    "Aponte a pasta da instalação (Larp More Better, Vodka, Tequila, Victory, Darner, Clancy…) em TROCAR INSTALAÇÃO.",
+                );
+            }
+            return;
+        };
+        let enabled = !busy;
+        let pending = row
+            .id
+            .as_ref()
+            .and_then(|id| self.confirm.as_ref().filter(|c| &c.id == id).map(|c| c.label));
+        ui.horizontal(|ui| {
+            let label = if row.id.is_some() {
+                "GERENCIADO PELO VICE MODS"
+            } else if row.can_register {
+                "INSTALADO FORA · PODE REGISTRAR"
+            } else {
+                "INSTALADO FORA DO GERENCIADOR"
+            };
+            let color = if row.id.is_some() {
+                theme::SUCCESS
+            } else if row.can_register {
+                theme::WARNING
+            } else {
+                theme::MUTED
+            };
+            ui::badge(ui, label, color);
+        });
+        ui.add_space(4.0);
+        let title = ui.painter().layout(
+            row.title.clone(),
+            theme::display(30.0),
+            theme::TEXT,
+            ui.available_width(),
+        );
+        selectable_galley(ui, title, theme::TEXT);
+        ui.add_space(2.0);
+        ui.horizontal(|ui| {
+            ui::status_chip(ui, &row.status.label(), status_color(row.status));
+            ui::hint(ui, format!("· {}", i18n::t(row.origin)));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui::hint(ui, tr!("{} ARQUIVO(S)", row.files.len()));
+            });
+        });
+        ui.add_space(6.0);
+        ui::divider(ui);
+
+        ui::scroll("details").show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 9.0;
+            // Avisos do último log: só aparecem quando o mod está ativo.
+            if row.status == Status::Enabled {
+                for problem in self.diagnostics.for_files(&row.files) {
+                    ui::notice(ui, &tr!("Último log: {}", problem), theme::WARNING);
+                }
+            }
+
+            // Dependências sugeridas pelo que está instalado.
+            if let Some(runner) = &self.runner {
+                let needed = dependencies::needed(row.files.iter().map(PathBuf::as_path), runner);
+                if !needed.is_empty() {
+                    ui::section(ui, "DEPENDÊNCIAS");
+                    for release in needed {
+                        if ui::button(
+                            ui,
+                            &tr!("BAIXAR {}", release.label().to_uppercase()),
+                            ui::Kind::Default,
+                            enabled,
+                            f32::NAN,
+                        )
+                        .clicked()
+                        {
+                            self.fetch_dependency(ui.ctx(), release);
+                        }
+                    }
+                }
+            }
+
+            // Documentação guardada pela importação.
+            if let (Some(runner), Some(id)) = (&self.runner, &row.id)
+                && let Ok(Some(path)) = library::documentation_folder(runner, id)
+            {
+                let path = display_path(&path);
+                ui::section(ui, "DOCUMENTAÇÃO");
+                if ui::button(
+                    ui,
+                    "COPIAR CAMINHO DA DOCUMENTAÇÃO",
+                    ui::Kind::Default,
+                    enabled,
+                    f32::NAN,
+                )
+                .on_hover_text(&path)
+                .clicked()
+                {
+                    ui.ctx().copy_text(path);
+                }
+            }
+
+            // Consequência da última ação armada.
+            if row.id.is_some() {
+                if row.status == Status::Partial {
+                    ui::hint(
+                        ui,
+                        "Incompleto: ative ou desative para alinhar os arquivos antes de excluir.",
+                    );
+                } else if row.status == Status::Enabled {
+                    ui::hint(ui, "Desative antes de excluir.");
+                } else if pending == Some("Excluir definitivamente") {
+                    ui::notice(
+                        ui,
+                        "Clique de novo para excluir: o manifesto, os arquivos guardados e a documentação do mod serão removidos. O jogo não é alterado.",
+                        theme::WARNING,
+                    );
+                    if let Some(plan) = self.delete_plan.clone() {
+                        ui::section(ui, &tr!("EXCLUSÃO · REGISTRO {}", plan.store));
+                        ui::path(ui, tr!("MANIFESTO  {}", plan.manifest), theme::MUTED);
+                        if !plan.stored.is_empty() {
+                            ui::section(ui, &tr!("ARQUIVOS GUARDADOS EM DISABLED/ ({})", plan.stored.len()));
+                            for f in &plan.stored {
+                                ui::path(ui, f.clone(), theme::TEXT);
+                            }
+                        }
+                        if !plan.docs.is_empty() {
+                            ui::section(ui, &tr!("DOCUMENTAÇÃO E LICENÇAS ({})", plan.docs.len()));
+                            for f in &plan.docs {
+                                ui::path(ui, f.clone(), theme::TEXT);
+                            }
+                        }
+                        if !plan.live.is_empty() {
+                            ui::notice(ui, "Arquivos ainda na instalação não serão apagados:", theme::WARNING);
+                            for f in &plan.live {
+                                ui::path(ui, f.clone(), theme::TEXT);
+                            }
+                        }
+                        if let Some(reason) = &plan.reason {
+                            ui::notice(ui, reason, theme::WARNING);
+                        }
+                        if !plan.tree.is_empty() {
+                            ui::section(ui, "ÁRVORE DO QUE SERÁ APAGADO");
+                            egui::ScrollArea::vertical()
+                                .id_salt("delete-tree")
+                                .max_height(150.0)
+                                .show(ui, |ui| {
+                                    for (dir, names) in &plan.tree {
+                                        ui::path(ui, format!("{dir}/"), theme::TEXT);
+                                        for n in names {
+                                            ui::path(ui, format!("  {n}"), theme::MUTED);
+                                        }
+                                    }
+                                });
+                        }
+                        ui.horizontal(|ui| {
+                            if ui::button(
+                                ui,
+                                "COPIAR ÁRVORE",
+                                ui::Kind::Default,
+                                enabled,
+                                f32::NAN,
+                            )
+                            .clicked()
+                                && let Ok(text) = serde_json::to_string_pretty(&plan)
+                            {
+                                ui.ctx().copy_text(text);
+                            }
+                            if ui::button(
+                                ui,
+                                "SALVAR .JSON",
+                                ui::Kind::Default,
+                                enabled,
+                                f32::NAN,
+                            )
+                            .clicked()
+                            {
+                                self.export_deletion_plan(&plan);
+                            }
+                        });
+                    }
+                }
+            }
+
+            // Arquivos do mod, o conteúdo que de fato está na instalação. A lista é
+            // limitada para o rodapé com os números não ser empurrado para fora da tela.
+            ui.add_space(4.0);
+            ui::divider(ui);
+            ui::section(ui, "CONTEÚDO NA INSTALAÇÃO");
+            for (index, path) in row.files.iter().enumerate() {
+                if row.files.len() > 8 && index == 8 {
+                    ui::hint(ui, tr!("... e mais {} arquivos", row.files.len() - 8));
+                    break;
+                }
+                ui::path(ui, display_path(path), theme::TEXT);
+            }
+        });
+    }
+
+    /// Terceira coluna: a ação principal do mod selecionado, sempre visível.
+    fn actions(&mut self, ui: &mut egui::Ui, busy: bool) {
+        let enabled = !busy;
+        self.game_actions(ui, busy);
+        ui.add_space(8.0);
+        ui::divider(ui);
+        ui::section(ui, "AÇÃO PRINCIPAL");
+        ui.add_space(2.0);
+        let Some(row) = self
+            .selected
+            .and_then(|index| self.rows.get(index))
+            .cloned()
+        else {
+            ui::hint(
+                ui,
+                "Selecione um mod. Ativar, desativar e excluir ficam aqui, separados dos arquivos.",
+            );
+            return;
+        };
+        let pending = row
+            .id
+            .as_ref()
+            .and_then(|id| self.confirm.as_ref().filter(|c| &c.id == id).map(|c| c.label));
+
+        if let Some(id) = &row.id {
+            // Um clique arma a ação; o segundo confirma. O rótulo muda para o verbo.
+            let (title, kind, call) = match row.status {
+                Status::Enabled => ("DESATIVAR MOD", ui::Kind::Default, Some(false)),
+                Status::Partial | Status::Disabled => ("ATIVAR MOD", ui::Kind::Primary, Some(true)),
+            };
+            if let Some(enable) = call {
+                let armed = pending == Some(if enable { "Ativar" } else { "Desativar" });
+                let label = if armed {
+                    "CONFIRMAR"
+                } else {
+                    title
+                };
+                if ui::big_button(
+                    ui,
+                    label,
+                    if armed { ui::Kind::Primary } else { kind },
+                )
+                .clicked()
+                    && enabled
+                {
+                    self.confirm_or_run(ui.ctx(), id, enable);
+                }
+            }
+            if armed_hint(pending).is_some() {
+                ui::hint(
+                    ui,
+                    "Clique novamente para confirmar. O jogo precisa estar fechado.",
+                );
+            }
+            ui.add_space(6.0);
+            ui::divider(ui);
+            ui::section(ui, "EXCLUIR");
+            if row.reversible {
+                let armed = pending == Some("Excluir definitivamente");
+                if ui::button(
+                    ui,
+                    if armed { "CONFIRMAR EXCLUSÃO" } else { "EXCLUIR MOD" },
+                    ui::Kind::Danger,
+                    enabled,
+                    f32::INFINITY,
+                )
+                .clicked()
+                {
+                    self.confirm_or_delete(ui.ctx(), id);
+                }
+                ui::hint(ui, "Remove o registro e os arquivos guardados. O jogo não muda.");
+            } else if row.status == Status::Enabled {
+                ui::hint(ui, "Disponível depois de desativar o mod.");
+            } else {
+                ui::hint(ui, "Indisponível: os arquivos não estão todos guardados.");
+            }
+        } else if row.can_register {
+            ui::section(ui, "O CONTRATADO");
+            if ui::big_button(ui, "GERENCIAR O CONTRATADO", ui::Kind::Primary)
+                .clicked()
+                && enabled
+            {
+                let runner = self.runner.clone().unwrap();
+                self.do_work(ui.ctx(), move || {
+                    library::register_contractor(&runner)?;
+                    Ok(Finished::Updated(
+                        "O Contratado agora pode ser ativado ou desativado aqui.",
+                    ))
+                });
+            }
+            ui::hint(
+                ui,
+                "Registra os arquivos próprios dele para permitir ativar e desativar pelo gerenciador.",
+            );
+        } else {
+            ui::badge(ui, "SOMENTE LEITURA", theme::MUTED);
+            ui::hint(
+                ui,
+                "Este mod foi instalado fora do gerenciador. Os arquivos são listados, mas não são alterados.",
+            );
+        }
+
+        ui.add_space(8.0);
+        ui::divider(ui);
+        ui::section(ui, "CONTEXTO");
+        ui::hint(
+            ui,
+            "O gerenciador exige o jogo fechado para mudar arquivos e nunca sobrescreve um destino existente.",
+        );
+        if busy {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui::hint(ui, "Processando arquivos…");
+            });
+        }
+    }
+
+    /// Seção de início do jogo, independente do mod selecionado.
+    fn game_actions(&mut self, ui: &mut egui::Ui, busy: bool) {
+        ui::section(ui, "JOGO");
+        let Some(runner) = self.runner.clone() else {
+            ui::badge(ui, "SEM INSTALAÇÃO", theme::WARNING);
+            ui::hint(ui, "Selecione a instalação para iniciar o jogo por aqui.");
+            return;
+        };
+        let Some((program, _)) = library::launch_target(&runner) else {
+            ui::badge(ui, "EXECUTÁVEL NÃO ENCONTRADO", theme::DANGER);
+            ui::hint(ui, "Não encontrei larp-launcher.exe, vodka.exe ou outro executável da engine nesta instalação.");
+            return;
+        };
+        let name = program
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if self.game_open {
+            ui::badge(ui, "EM EXECUÇÃO", theme::SUCCESS);
+            if ui::big_button(ui, "JOGO ABERTO", ui::Kind::Default).clicked() {
+                self.message = Some((false, tr!("O jogo já está aberto ({}).", name)));
+            }
+            ui::hint(ui, tr!("Processo ativo: {}", name));
+        } else {
+            if ui::big_button(ui, "INICIAR JOGO", ui::Kind::Primary)
+                .on_hover_text(&display_path(&program))
+                .clicked()
+                && !busy
+            {
+                match library::launch_game(&runner) {
+                    Ok(()) => {
+                        self.message = Some((false, tr!("Jogo iniciado por {}", name)));
+                        self.game_open_at = None;
+                    }
+                    Err(err) => self.message = Some((true, format!("{err:#}"))),
+                }
+            }
+            ui::hint(ui, tr!("Abre {} pela pasta da instalação.", name));
+            if library::game_exe(&runner).is_none() && program.file_name().is_some_and(|n| {
+                !n.to_string_lossy().to_ascii_lowercase().contains("launcher")
+            }) {
+                ui::hint(
+                    ui,
+                    "O jogo (game_scarlett_master.exe) não foi encontrado nas pastas conhecidas; coloque a pasta do jogo ao lado da instalação ou abra o launcher da engine uma vez.",
+                );
+            }
+        }
+    }
+
+    fn logs_view(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui::section(ui, "LOGS DA INSTALAÇÃO");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui::hint(ui, tr!("{} ARQUIVOS", self.log_book.files.len()));
+            });
+        });
+        ui::divider(ui);
+        let Some(runner) = self.runner.clone() else {
+            return;
+        };
+        if self.log_book.files.is_empty() {
+            ui::empty_state(
+                ui,
+                "SEM LOGS",
+                "Rode o jogo uma vez com o mod ativo e use ATUALIZAR.",
+            );
+            return;
+        }
+        let clues = self.log_book.total_clues();
+        ui.horizontal(|ui| {
+            if ui::button(ui, "ATUALIZAR LOGS", ui::Kind::Default, true, f32::NAN).clicked() {
+                self.log_book = logs::LogBook::read(&runner);
+                self.log_pick = None;
+            }
+            if clues > 0 {
+                ui::badge(ui, &tr!("{} LINHAS DE ERRO", clues), theme::WARNING);
+            } else {
+                ui::badge(ui, "NENHUM ERRO EVIDENTE", theme::SUCCESS);
+            }
+        });
+        ui.add_space(4.0);
+        let width = ui.available_width();
+        let list_width = theme::SIDEBAR_W.min(width * 0.30);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::GUTTER;
+            ui.allocate_ui_with_layout(
+                Vec2::new(list_width, ui.available_height()),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    card(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt("logs-list")
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 0.0;
+                                for (i, file) in self.log_book.files.iter().enumerate() {
+                                    let n = self.log_book.clues.get(&file.path).map_or(0, Vec::len);
+                                    let color = if n > 0 { theme::WARNING } else { theme::MUTED };
+                                    let meta = if n > 0 {
+                                        tr!("{} ERRO(S) · {}", n, human_size(file.size))
+                                    } else {
+                                        human_size(file.size)
+                                    };
+                                    if ui::library_row(
+                                        ui,
+                                        egui::Id::unique(("log", i)),
+                                        &file.label,
+                                        &meta,
+                                        color,
+                                        self.log_pick == Some(i),
+                                    )
+                                    .clicked()
+                                    {
+                                        self.log_pick = Some(i);
+                                    }
+                                }
+                            });
+                    });
+                },
+            );
+            ui.allocate_ui_with_layout(
+                Vec2::new(ui.available_width(), ui.available_height()),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| card(ui, |ui| self.log_content(ui)),
+            );
+        });
+    }
+
+    fn log_content(&mut self, ui: &mut egui::Ui) {
+        let Some(pick) = self.log_pick.filter(|i| *i < self.log_book.files.len()) else {
+            ui::empty_state(
+                ui,
+                "LEITURA DE LOGS",
+                "Escolha um arquivo à esquerda. A falha costuma citar o .asi, o .dll ou o script.",
+            );
+            return;
+        };
+        let file = &self.log_book.files[pick];
+        ui.horizontal(|ui| {
+            ui::section(ui, "ARQUIVO");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui::button(ui, "COPIAR LOG", ui::Kind::Default, true, f32::NAN).clicked() {
+                    ui.ctx().copy_text(file.text.clone());
+                }
+                if ui::button(ui, "COPIAR CAMINHO", ui::Kind::Default, true, f32::NAN).clicked() {
+                    ui.ctx().copy_text(display_path(&file.path));
+                }
+            });
+        });
+        ui::path(ui, display_path(&file.path), theme::MUTED);
+        if file.clipped {
+            ui::notice(
+                ui,
+                "Arquivo grande: o início e o fim são mostrados; o meio foi omitido.",
+                theme::WARNING,
+            );
+        }
+        let clues: Vec<String> = self
+            .log_book
+            .clues
+            .get(&file.path)
+            .cloned()
+            .unwrap_or_default();
+        ui::divider(ui);
+        if clues.is_empty() {
+            ui::hint(ui, "Nenhuma linha de erro evidente neste arquivo.");
+        } else {
+            ui::section(ui, &tr!("PISTAS DE ERRO ({})", clues.len()));
+            egui::ScrollArea::vertical()
+                .id_salt("log-clues")
+                .max_height(110.0)
+                .show(ui, |ui| {
+                    for clue in &clues {
+                        ui::path(ui, ui::strip_ansi(clue), theme::WARNING);
+                    }
+                });
+            ui::divider(ui);
+        }
+        egui::ScrollArea::both()
+            .id_salt("log-text")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui::path(ui, ui::strip_ansi(&file.text), theme::TEXT);
+            });
+    }
+
+    fn toggle(&mut self, context: &egui::Context, id: String, enable: bool) {
+        let runner = self.runner.clone().unwrap();
+        self.do_work(context, move || {
+            library::toggle(&runner, &id, enable)?;
+            Ok(Finished::Updated(if enable {
+                "Mod ativado."
+            } else {
+                "Mod desativado. Os arquivos foram guardados."
+            }))
+        });
+    }
+
+    /// Primeiro clique arma a confirmação; o segundo executa a ação.
+    fn confirm_or_run(&mut self, context: &egui::Context, id: &str, enable: bool) {
+        let armed = self
+            .confirm
+            .as_ref()
+            .is_some_and(|c| c.id == id && c.enable == enable && c.label != "Excluir definitivamente");
+        if !armed {
+            self.confirm = Some(Confirm::toggle(id, enable));
+            return;
+        }
+        self.confirm = None;
+        self.toggle(context, id.to_owned(), enable);
+    }
+
+    fn confirm_or_delete(&mut self, context: &egui::Context, id: &str) {
+        let armed = self
+            .confirm
+            .as_ref()
+            .is_some_and(|c| c.id == id && c.label == "Excluir definitivamente");
+        if !armed {
+            self.confirm = Some(Confirm::delete(id));
+            self.delete_plan = self
+                .runner
+                .as_ref()
+                .and_then(|runner| library::deletion_plan(runner, id).ok());
+            return;
+        }
+        self.confirm = None;
+        self.delete_plan = None;
+        self.delete_mod(context, id.to_owned());
+    }
+
+    /// Pergunta onde guardar o JSON com a árvore exata do que uma exclusão remove.
+    fn export_deletion_plan(&mut self, plan: &library::DeletionPlan) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(tr!("Salvar árvore da exclusão (.json)"))
+            .set_file_name(format!("exclusao-{}.json", plan.id))
+            .add_filter("JSON", &["json"])
+            .save_file()
+        else {
+            return;
+        };
+        match serde_json::to_string_pretty(plan)
+            .ok()
+            .and_then(|text| std::fs::write(&path, text).ok().map(|_| ()))
+        {
+            Some(()) => {
+                self.message = Some((false, tr!("Árvore da exclusão salva em {}", display_path(&path))))
+            }
+            None => self.message = Some((true, tr!("Não foi possível salvar {}", display_path(&path)))),
+        }
+    }
+
+    fn delete_mod(&mut self, context: &egui::Context, id: String) {
+        let runner = self.runner.clone().unwrap();
+        self.selected = None;
+        self.do_work(context, move || {
+            library::delete(&runner, &id)?;
+            Ok(Finished::Updated(
+                "Mod excluído do gerenciador: registro, arquivos guardados e documentação removidos. Nenhum arquivo do jogo foi tocado.",
+            ))
+        });
+    }
+
+    /// Revisão da importação: o único momento em que o usuário confirma destinos,
+    /// dependências e conflitos antes de qualquer arquivo ser copiado.
+    fn import_dialog(&mut self, ctx: &egui::Context) {
+        // Na primeira abertura, o combo "arquivos sem pasta definida" já começa com o
+        // destino sugerido pelo texto de instalação (README do pacote).
+        if let Some(preview) = &mut self.preview
+            && !preview.notes_applied
+        {
+            preview.notes_applied = true;
+            let suggested = preview.notes.destination;
+            let vise = self.runner.as_ref().is_some_and(Runner::vise);
+            if let Some(destination) = suggested
+                && destination != preview.destination
+            {
+                preview.destination = destination;
+                preview.recompute(self.runner.as_ref(), vise);
+            }
+        }
+        let Some(preview) = &mut self.preview else {
+            return;
+        };
+        let mut cancel = false;
+        let mut accept = false;
+        let mut dependency = None;
+        let vise = self.runner.as_ref().is_some_and(Runner::vise);
+        egui::Window::new(tr!("REVISAR IMPORTAÇÃO"))
+            .title_bar(false)
+            .collapsible(false)
+            .resizable(true)
+            .default_width(620.0)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .frame(
+                egui::Frame::window(&ctx.style_of(egui::Theme::Dark))
+                    .fill(theme::PANEL)
+                    .stroke(Stroke::new(1.0, theme::HAIRLINE))
+                    .corner_radius(CornerRadius::same(theme::RADIUS))
+                    .inner_margin(18),
+            )
+            .show(ctx, |ui| {
+                // Título próprio: o padrão da janela do egui vem em caixa de texto comum,
+                // e o resto da interface usa a fonte condensada em caixa alta.
+                let title = ui.painter().layout_no_wrap(
+                    tr!("REVISAR IMPORTAÇÃO"),
+                    theme::label(17.0),
+                    theme::TEXT,
+                );
+                selectable_galley(ui, title, theme::TEXT);
+                ui.add_space(10.0);
+                ui::divider(ui);
+                ui::section(ui, "NOME DO MOD");
+                ui.add(
+                    egui::TextEdit::singleline(&mut preview.name)
+                        .desired_width(f32::INFINITY),
+                );
+                ui.add_space(4.0);
+                if let Some((release, cached)) = &preview.dependency {
+                    ui::badge(
+                        ui,
+                        &tr!("{} · SHA-256 CONFERIDO", release.label().to_uppercase()),
+                        theme::SUCCESS,
+                    );
+                    ui::path(ui, tr!("ZIP guardado em {}", display_path(cached)), theme::MUTED);
+                } else {
+                    ui.horizontal(|ui| {
+                        ui::section(ui, "LOCAL DO MOD (ARQUIVOS SEM PASTA DEFINIDA)");
+                        let before = preview.destination;
+                        egui::ComboBox::from_id_salt("destination")
+                            .selected_text(i18n::t(before.label()))
+                            .show_ui(ui, |ui| {
+                                for choice in Destination::ALL {
+                                    ui.selectable_value(
+                                        &mut preview.destination,
+                                        choice,
+                                        i18n::t(choice.label()),
+                                    );
+                                }
+                            });
+                        if before != preview.destination {
+                            preview.recompute(self.runner.as_ref(), vise);
+                        }
+                    });
+                    // Caixa opcional: cole aqui o texto "Installation: ..." da ficha.
+                    ui::section(ui, "TEXTO DE INSTALAÇÃO (OPCIONAL — COLE AQUI O INSTALLATION:)");
+                    let response = ui.add(
+                        egui::TextEdit::multiline(&mut preview.installation)
+                            .desired_width(f32::INFINITY)
+                            .desired_rows(3)
+                            .hint_text(tr!("Ex.: Installation: copy QuickArsenal.asi into your mods folder next to ViceHook.dll…")),
+                    );
+                    if response.changed() {
+                        preview.apply_installation(vise);
+                        // Reaplica o destino sugerido na hora (o combo continua editável).
+                        if let Some(destination) = preview.notes.destination
+                            && destination != preview.destination
+                        {
+                            preview.destination = destination;
+                            preview.recompute(self.runner.as_ref(), vise);
+                        }
+                    }
+                    if let Some(source) = preview.notes_source.clone() {
+                        ui::hint(ui, &tr!("Texto lido de {} no pacote (você pode sobrescrever acima).", source));
+                    }
+                }
+                ui::divider(ui);
+                if let Some(update) = &preview.update_of {
+                    let extra = if update.removed.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", tr!("{} arquivo(s) antigo(s) saem da instalação", update.removed.len()))
+                    };
+                    ui::notice(
+                        ui,
+                        &tr!(
+                            "Mod já instalado: {} — ATUALIZAR substitui a versão atual{}.",
+                            update.name,
+                            extra
+                        ),
+                        theme::WARNING,
+                    );
+                }
+                if !preview.review.blocked.is_empty() || !preview.review.warnings.is_empty() {
+                    egui::ScrollArea::vertical()
+                        .id_salt("review")
+                        .max_height(120.0)
+                        .show(ui, |ui| {
+                            for entry in &preview.review.blocked {
+                                ui::notice(ui, &tr!("Bloqueio: {}", i18n::t(entry)), theme::DANGER);
+                            }
+                            for notice in &preview.review.warnings {
+                                ui::notice(ui, notice, theme::WARNING);
+                            }
+                        });
+                }
+                if !preview.notes.folders.is_empty() {
+                    ui::hint(
+                        ui,
+                        &tr!(
+                            "Texto de instalação indica: {}.",
+                            preview.notes.folders.join(", ")
+                        ),
+                    );
+                }
+                match &preview.plan {
+                    Ok(plan) => {
+                        if preview.dependency.is_none()
+                            && let Some(runner) = &self.runner
+                        {
+                            let releases = dependencies::needed(
+                                plan.iter().map(|file| file.to.as_path()),
+                                runner,
+                            );
+                            for release in releases {
+                                if ui::button(
+                                    ui,
+                                    &tr!("BAIXAR {}", release.label().to_uppercase()),
+                                    ui::Kind::Default,
+                                    true,
+                                    f32::NAN,
+                                )
+                                .clicked()
+                                {
+                                    dependency = Some(release);
+                                }
+                            }
+                        }
+
+                        if package::contains_nmvi(plan)
+                            && let Some(runner) = &self.runner
+                        {
+                            if !runner.vise() {
+                                ui::notice(
+                                    ui,
+                                    "VISE não detectado. O NMVI usa o VISE 0.7.1 no ambiente testado pelo autor.",
+                                    theme::WARNING,
+                                );
+                            } else {
+                                ui::hint(
+                                    ui,
+                                    "NMVI: o autor testou VISE 0.7.1 com ViceHook 0.14.0 e 0.14.2.",
+                                );
+                            }
+                            if !runner.standard_vodka() {
+                                ui::notice(
+                                    ui,
+                                    "O autor documenta o Vodka padrão. Confirme o funcionamento nesta instalação.",
+                                    theme::WARNING,
+                                );
+                            }
+                        }
+                        let documents = plan
+                            .iter()
+                            .filter(|file| package::is_document(&file.to))
+                            .count();
+                        ui::section(
+                            ui,
+                            &tr!(
+                                "{} ARQUIVOS · DESTINO AO LADO DA ENGINE",
+                                plan.len() - documents
+                            ),
+                        );
+                        if documents > 0 {
+                            ui::hint(
+                                ui,
+                                tr!(
+                                    "{} documentos guardados separadamente pelo gerenciador",
+                                    documents
+                                ),
+                            );
+                        }
+                        egui::ScrollArea::vertical()
+                            .id_salt("plan")
+                            .max_height(280.0)
+                            .show(ui, |ui| {
+                                for file in plan
+                                    .iter()
+                                    .filter(|file| !package::is_document(&file.to))
+                                {
+                                    ui::path(ui, display_path(&file.to), theme::TEXT);
+                                }
+                            });
+                    }
+                    Err(err) => {
+                        ui::notice(ui, &format!("{err:#}"), theme::DANGER);
+                    }
+                }
+                ui::divider(ui);
+                ui.horizontal(|ui| {
+                    cancel = ui::button(ui, "CANCELAR", ui::Kind::Default, true, f32::NAN).clicked();
+                    let ready = !preview.name.trim().is_empty()
+                        && preview
+                            .plan
+                            .as_ref()
+                            .is_ok_and(|p| p.iter().any(|f| !package::is_document(&f.to)))
+                        && preview.review.blocked.is_empty();
+                    let label = if preview.dependency.is_some() {
+                        "INSTALAR DEPENDÊNCIA"
+                    } else if preview.update_of.is_some() {
+                        "ATUALIZAR MOD"
+                    } else {
+                        "INSTALAR MOD"
+                    };
+                    accept =
+                        ui::button(ui, label, ui::Kind::Primary, ready && !cancel, f32::NAN).clicked();
+                });
+            });
+        if let Some(release) = dependency {
+            self.fetch_dependency(ctx, release);
+            return;
+        }
+        if cancel {
+            self.preview = None;
+            self.resume_preview();
+        }
+        if accept {
+            let preview = self.preview.take().unwrap();
+            let runner = self.runner.clone().unwrap();
+            self.do_work(ctx, move || {
+                // Keep the extracted package alive until all copies have completed.
+                let plan = preview.plan?;
+                let vicehook = matches!(preview.dependency, Some((Dependency::ViceHook, _)));
+                let identity = preview.package.identity();
+                if let Some(update) = &preview.update_of {
+                    library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook)?;
+                    Ok(Finished::Updated("Mod atualizado e ativado."))
+                } else {
+                    library::import_package(&runner, preview.name, &plan, identity, vicehook)?;
+                    Ok(Finished::Updated("Mod importado e ativado."))
+                }
+            });
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.update_work();
+        self.poll_game_state();
+        self.maybe_check_update(&ui.ctx().clone());
+        if let Some(rx) = &self.update_worker {
+            match rx.try_recv() {
+                Ok(result) => {
+                    self.update_worker = None;
+                    match result {
+                        Ok(info) => self.update_info = Some(info),
+                        Err(_) => {}
+                    }
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => self.update_worker = None,
+            }
+        }
+        let ctx = ui.ctx().clone();
+        if self.worker.is_none()
+            && self.runner.is_some()
+            && self.preview.is_none()
+            && let Some(path) = ctx.input(|input| {
+                input
+                    .raw
+                    .dropped_files
+                    .first()
+                    .map(|file| file.path().to_path_buf())
+            })
+        {
+            self.open_package(&ctx, path);
+        }
+
+        let screen = ui.max_rect();
+        theme::paint_backdrop(ui.painter(), screen);
+        let mut content = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(screen.shrink(theme::PAGE_MARGIN))
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        content.set_clip_rect(screen);
+
+        self.banner(&mut content);
+
+        let busy = self.worker.is_some();
+        content.add_enabled_ui(self.preview.is_none(), |ui| {
+            match self.tab {
+                Tab::Mods => self.library_view(ui, busy),
+                Tab::Logs => {
+                    if self.runner.is_some() {
+                        self.logs_view(ui);
+                    } else {
+                        ui::empty_state(
+                            ui,
+                            "LOGS",
+                            "Selecione a instalação para ler os logs do carregador.",
+                        );
+                    }
+                }
+            }
+        });
+
+        self.import_dialog(&ctx);
+    }
+}
+
+fn human_size(bytes: u64) -> String {
+    if bytes < 1024 {
+        format!("{bytes} B")
+    } else if bytes < 1024 * 1024 {
+        format!("{:.1} KB", bytes as f64 / 1024.0)
+    } else {
+        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+    }
+}
+
+fn status_color(status: Status) -> Color32 {
+    match status {
+        Status::Enabled => theme::SUCCESS,
+        Status::Disabled => theme::MUTED,
+        Status::Partial => theme::WARNING,
+    }
+}
+
+/// Desenha uma linha de texto já medida, sem quebrar palavras (selecionável/copiável).
+fn selectable_galley(
+    ui: &mut egui::Ui,
+    galley: std::sync::Arc<egui::Galley>,
+    _color: Color32,
+) {
+    ui.add(egui::Label::new(galley).selectable(true));
+}
+
+/// Distribui a largura entre lista, ficha e ações. As colunas laterais encolhem
+/// proporcionalmente e a ficha absorve o que sobra: nenhuma soma passa da janela,
+/// mesmo na largura mínima do app.
+fn library_columns(width: f32) -> (f32, f32, f32) {
+    let total = width - 2.0 * theme::GUTTER;
+    let (mut sidebar, mut detail) = (
+        theme::SIDEBAR_W.min(width * 0.30),
+        theme::DETAIL_W.min(width * 0.32),
+    );
+    // A ficha precisa de espaço para o título; o resto fica com a lista.
+    let middle_min = (total * 0.30).clamp(180.0, 260.0);
+    let excess = sidebar + detail + middle_min - total;
+    if excess > 0.0 {
+        let shrink = sidebar + detail - middle_min.min(total - middle_min);
+        if shrink > 0.0 {
+            sidebar -= excess * (sidebar / shrink);
+            detail -= excess * (detail / shrink);
+        }
+        sidebar = sidebar.max(0.0);
+        detail = detail.max(0.0);
+    }
+    (sidebar, (total - sidebar - detail).max(0.0), detail)
+}
+
+/// Carto de coluna: fundo quase opaco por cima das ondas, borda de 1 px.
+fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new()
+        .fill(theme::with_alpha(theme::PANEL, 243))
+        .stroke(Stroke::new(1.0, theme::HAIRLINE))
+        .corner_radius(CornerRadius::same(theme::RADIUS))
+        .inner_margin(theme::CARD_PAD)
+        .show(ui, |ui| {
+            ui.set_min_size(ui.available_size());
+            ui.spacing_mut().item_spacing.y = 8.0;
+            add(ui);
+        });
+}
+
+/// "LEONIDA · LARP MORE BETTER" e a pasta da instalação escolhida.
+fn installation_line(runner: &Runner) -> (String, String) {
+    let name = runner
+        .root
+        .file_name()
+        .map(|name| name.to_string_lossy().to_uppercase())
+        .unwrap_or_default();
+    let engine = runner.engine_kind().label();
+    let features = match (runner.vise(), runner.vicehook()) {
+        (true, true) => " · VISE + VICEHOOK",
+        (true, false) => " · VISE",
+        (false, true) => " · VICEHOOK",
+        (false, false) => "",
+    };
+    // A legenda precisa caber em duas linhas curtas: corta o nome da pasta, que é o
+    // trecho menos informativo e o único de tamanho imprevisível.
+    let mut name = name;
+    if name.len() > 20 {
+        name.truncate(17);
+        name.push_str("...");
+    }
+    (format!("LEONIDA · {engine}"), format!("{name}{features}"))
+}
+
+/// Indica, na ficha, que o próximo clique confirma a ação já armada.
+fn armed_hint(pending: Option<&'static str>) -> Option<&'static str> {
+    match pending {
+        Some("Ativar") | Some("Desativar") => pending,
+        _ => None,
+    }
+}
+
+fn main() -> eframe::Result {
+    let path = std::env::args_os().nth(1).map(PathBuf::from);
+    let runner = path
+        .as_deref()
+        .and_then(|path| Runner::open(path).ok())
+        .or_else(saved_runner)
+        .or_else(Runner::discover);
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280.0, 800.0])
+            .with_min_inner_size([1000.0, 620.0]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        TITLE,
+        options,
+        Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx, runner)))),
+    )
+}

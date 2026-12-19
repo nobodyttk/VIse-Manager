@@ -1,0 +1,1964 @@
+{
+  "1fb4c60c6a68f4fe578d3cf6284e7775be770a02b41c3dbaf697cd6ac63df1d0": {
+    "id": "250473",
+    "nome": "16:9 HUD for Ultrawide (HUD169) — Movable HUD for Ultrawide Screens",
+    "dependencias": "GTA VI PC 1.0.2.1 rodando pelo VODKA, compilado contra VODKA 0.7.7; monitor mais largo que 16:9 (21:9: 2560x1080, 3440x1440, 3840x1600; 32:9: 3840x1080, 5120x1440).",
+    "conflitos": "Não informado. Menu não usa F5–F11 (pertencem ao VODKA) nem F12 (Steam).",
+    "destinos": "Pasta mods/ ao lado de vodka.exe (VODKA launcher: Mods > Open folder).",
+    "triagem": "importavel",
+    "arquivos": "HUD169.dll; HUD169.ini; (gerados) HUD169.log, pastas de perfis por proporção/resolução; uw-options.ini (res_x/res_y) e vise.ini referenciados na configuração."
+  },
+  "281b0f3a168fcaace3ca2c4eec92dfeade0f870bd02bc2c9a0fae01de795b45d": {
+    "id": "249940",
+    "nome": "HDR Larp",
+    "dependencias": "Windows HDR ligado; ReShade 6.8.0+ com suporte total a add-ons instalado no larp.exe (DirectX 10/11/12) — ReShade não é incluído; build PC sob larp e forks D3D12 (larp-dilih, larp-more-better 0.6.2/0.6.3+).",
+    "conflitos": "Em larp-dilih e larp-more-better manter hdr_tonemap embutido desligado, senão sliders de tone mapping não têm efeito; se o fork já liga HDR (LARP_HDR=1), o add-on sai de cena.",
+    "destinos": "Instalar no larp.exe em bin\\; copiar larp-hdr.addon64 e ReShade.ini para bin\\ ao lado de larp.exe e dxgi.dll; settings salvos em larp-hdr.ini.",
+    "triagem": "importavel",
+    "arquivos": "larp-hdr.addon64, ReShade.ini, larp-hdr.ini."
+  },
+  "3b3326fb3d0a32948b99fc209b982ecee298a4334216184d4738291694dd2b7d": {
+    "id": "250486",
+    "nome": "GrooveAnywhere — Dance Anywhere There Is Music",
+    "dependencias": "Launcher Vodka com VISE 0.7.1 ou mais recente; build do jogo 1.0.2.1.",
+    "conflitos": "Não informado. Rádios de veículo não são suportados; entradas de agarrar (grapple) e arma têm sempre prioridade sobre a dança.",
+    "destinos": "Pasta plugins/ ao lado de vodka.exe (arquivo GrooveAnywhere.asi).",
+    "triagem": "importavel",
+    "arquivos": "GrooveAnywhere.asi (baixado da seção Releases)."
+  },
+  "6cb91e6f6c6cf7b7b4baec79ac9c3165efcd2121b0dfb77fad5d7bbb630b6d1d": {
+    "id": "249428",
+    "nome": "Chaos Mod — 52 Random Effects with Twitch and OBS Support [RUS-ENG]",
+    "dependencias": "Compatibilidade: VIctory-Hydra (Stage 18+), Larp / CNF (v1.1.6–v1.2.4), Gimzzy-Larp 2.0, Darner, VIctory-NVIDIA e Kelvaroq; versão do jogo 1.0.2.1; Twitch (opcional, canal por nome no modo leitura de chat); OBS Browser Source; navegador local em http://127.0.0.1:8765",
+    "conflitos": "Roda em conjunto com o Mod Menu v2.1.3 sem conflitos (mesma bridge xinput1_4.dll compartilhada).",
+    "destinos": "Extrair o arquivo compactado inteiro em uma pasta separada; copiar xinput1_4.dll para o diretório do executável do launcher (victory.exe, larp.exe, darner.exe ou Kelvaroq.exe). Para LarpCity v1.2.3–v1.2.4, colocar a biblioteca especificamente em Larp\\bin\\ ao lado de larp.exe (não na raiz ao lado de series-x.cmd). Iniciar GTA VI e carregar o mundo; executar GTA6-ChaosMod-RU.bat.",
+    "triagem": "importavel",
+    "arquivos": "xinput1_4.dll (bridge proxy compartilhada, Bridge v9 com chain-loading), GTA6-ChaosMod-RU.bat, chaos.ini (configuração)"
+  },
+  "4605ebc998521f8467c570c0e742277dde04449d51dfcc6768afc4fc1e6794c0": {
+    "id": "249441",
+    "nome": "Nod Menu — Advanced In-Game Trainer and ScriptHookVI SDK",
+    "dependencias": "ScriptHookVI (incluído); build Xbox Series v1.0.2.1 via VIctory, Leonida (Mandy), Foxhound, VIper e FurrVI",
+    "conflitos": "Não instalar os dois loaders proxy (dinput8.dll e xinput1_4.dll) ao mesmo tempo. Certos atributos de personagem e acessórios de arma são armazenados diretamente no savegame.",
+    "destinos": "Método 1 (carregamento automático): extrair o arquivo compactado e copiar ScriptHookVI.dll e a pasta scripts (contendo NodMenu.asi) para o diretório do jogo; instalar dinput8.dll ou xinput1_4.dll (usar xinput1_4.dll no Leonida/Mandy); iniciar o jogo. Método 2 (injeção manual): colocar ScriptHookVI_Injector.exe, ScriptHookVI.dll e a pasta scripts no mesmo diretório; iniciar o jogo e executar o injetor.",
+    "triagem": "importavel",
+    "arquivos": "ScriptHookVI.dll, pasta scripts com NodMenu.asi, dinput8.dll ou xinput1_4.dll (loaders proxy), ScriptHookVI_Injector.exe"
+  },
+  "307b6ffc63b6cdb5e80cef568051075104ba65164b2d52c5b6fd64345b084982": {
+    "id": "249494",
+    "nome": "VISE — mod loader, Luau scripts and built-in mod menu",
+    "dependencias": "GTA 6 build 1.0.2.1 (offline story mode); runners: CNF-Larp, Larp, LARPSLOP, GIMZZY, ReVIctory, VIctory, Vesper, Foxhound, Darner e OceanDrive; Linux/SteamOS: PengVIn (Proton e ELF nativo), Install-VISE.sh; compatível com ViceHook e ScriptHook VI (carrega .asi desses); ReShade/OptiScaler detectados automaticamente (overlay DX12).",
+    "conflitos": "Instalador faz backup e substitui cópias conflitantes de ViceHook.dll e mantém keybinds em instalações combinadas Kerosene + VISE (0.6.2). Avisa conflito com o launcher VIctory-Bogdy reinjetando menu pela aba Mods; VODKA com settings em outra pasta ou bin\\ViceHook.dll e bin\\ViceMenu.asi sobrando. Story Flow avisa que pular missões (Meet the Heders) pode quebrar a configuração de side-task do Capítulo 3. Bank Heist Mod não funciona com VISE 0.8 (o drill não é colocado) — o arquivo 0.7.1 continua na página (nota do autor daquele mod).",
+    "destinos": "Raiz do runner: extrair o arquivo inteiro e rodar Install-VISE.cmd (acha a pasta do runner e preserva o xinput1_4.dll e ajustes existentes); ou copiar os arquivos ao lado do exe do runner à mão (Larp\\bin\\ para CNF-Larp/Larp; ao lado de victory.exe para VIctory). Não colocar na pasta de arquivos do jogo. Mods .asi em plugins/, scripts .luau em scripts/, arquivos de override em mods/ e mods/stream/, configuração vise.ini, log vise.log ao lado do exe.",
+    "triagem": "importavel",
+    "arquivos": "vise_core.dll; xinput1_4.dll (proxy); vise-menu.asi; vise-mnk.asi (vise-mnk.ini); vise-vfs.asi; vise-luau.asi; vise-console.asi (~); vise.ini; vise.log; plugins\\ (plugins\\locales); scripts\\ (scripts\\examples); mods\\ e mods\\stream\\; ViceHook.dll (bundled, 82 exports); optional\\kerosene.zip; Install-VISE.cmd; VISE-Runner-Bundle-0.8.0-windows-x64.zip"
+  },
+  "33ec27357826e55273624238f0c68c32a8344b988044f4a31b83c09ac1892d6e": {
+    "id": "249443",
+    "nome": "Menyoo DX12 v3.1.5 — Mod Menu, God Mode, Skins and Advanced Vehicle Customization",
+    "dependencias": "Não precisa de injetor externo; usa dxgi.dll como proxy. Compatibilidade declarada com Larp / CNF, Darner, FoxHound e Whiplash. Suporte a DLSS Frame Generation, FSR 3 Frame Generation e Multi-Frame Generation.",
+    "conflitos": "não informado diretamente; o instalador preserva configurações anteriores e faz chain-loading de uma dxgi.dll já existente via dxgi_chain.dll",
+    "destinos": "Extrair Menyoo-DX12-v3.1.5-Windows-x64.zip e executar Install-Menyoo.cmd, pressionar 1 para instalação automática; se o diretório do jogo não for detectado, pressionar B e especificar manualmente; iniciar o jogo.",
+    "triagem": "importavel",
+    "arquivos": "Menyoo-DX12-v3.1.5-Windows-x64.zip; Install-Menyoo.cmd; dxgi.dll; dxgi_chain.dll (chain-loading para uma dxgi.dll existente)"
+  },
+  "a7b3726e34bfcb130dff18ed65dcc7162e26264275013d44f0ac9e655484edf6": {
+    "id": "249563",
+    "nome": "ViceCam — free camera, teleport and waypoint tours",
+    "dependencias": "ASI loader (Ultimate ASI Loader x64) ou VISE; o mod escolhe o runtime no início; modo standalone só funciona em um build de jogo (detectado pelo cabeçalho do exe; em outro build o overlay abre mas a câmera não faz nada).",
+    "conflitos": "Se um script de câmera como freecam.luau estiver carregado na VISE, desligá-lo. Usar ViceCam, VImenu e ViceDrive na mesma versão 1.2.1 (mutex compartilhado).",
+    "destinos": "Com ASI loader: Ultimate ASI Loader (x64) na pasta raiz do jogo como dinput8.dll, winmm.dll ou version.dll; ViceCam.asi na raiz, plugins ou scripts. Com VISE: instalar VISE e colocar ViceCam.asi em plugins. ViceCam.ini e ViceCamWaypoints.ini em %LOCALAPPDATA%\\ViceSuite\\ViceCam\\.",
+    "triagem": "importavel",
+    "arquivos": "ViceCam.asi; ViceCam.ini; ViceCamWaypoints.ini; %LOCALAPPDATA%\\ViceSuite\\ViceCam\\"
+  },
+  "e2a52f593143ff2312f3e3e5c1835d20ed2299d2dd3353a0ef9cfa3c95328964": {
+    "id": "249527",
+    "nome": "Protagonist Swap — play as any of 312 characters instead of Lucia and Jason",
+    "dependencias": "Darner oficial, VODKA e CNF (larp) sobre a versão Xbox do jogo, 1.0.2.1; mecanismo de hook portado do Darner.",
+    "conflitos": "Não usar junto com The Vicky Mod nem com o modo Wear Appearance do Menyoo.",
+    "destinos": "CNF (larp): arrastar a pasta CNF sobre Install for CNF.cmd — copia winmm.dll para a pasta bin, ao lado de larp.exe. Darner: rodar Install for Darner.cmd — protagonist-swap.dll vai para %LOCALAPPDATA%\\darner\\mods. VODKA: arrastar a pasta VODKA (com vodka.exe) sobre Install for VODKA.cmd — coloca o mod na pasta mods do VODKA.",
+    "triagem": "importavel",
+    "arquivos": "winmm.dll (CNF/larp); protagonist-swap.dll (Darner/VODKA); Install for CNF.cmd; Install for Darner.cmd; Install for VODKA.cmd; protagonist-swap.ini"
+  },
+  "5db4f952b9e970888e057a87959892e412b7e4f1ce8fb5f933deafdb2078e393": {
+    "id": "249581",
+    "nome": "BetterMoneyTransfer v0.2.2",
+    "dependencias": "Windows x64; GTA 6 build 1794606036; instalação LarpCity compatível e ViceHook 0.3.2 (obrigatório); testado com LarpCity v1.3.1-rc.1; controle testado com XInput; outros builds e camadas não verificados.",
+    "conflitos": "Conflitos com outros hooks nativos são possíveis; segurar B por tempo prolongado após fechar o teclado virtual pode acionar a ação original de voltar. Testado junto com ViceHook, Kerosene e Larp Phone Web Mod.",
+    "destinos": "Diretório do LarpCity: extrair o arquivo nele de modo que BetterMoneyTransfer.dll fique na pasta mods.",
+    "triagem": "importavel",
+    "arquivos": "mods\\BetterMoneyTransfer.dll"
+  },
+  "9a2ae658ec48c9c7046aa3bad235a954289b353a02ce68fc6d7e9eae84e19950": {
+    "id": "249572",
+    "nome": "Chilled (Wasted) Translation",
+    "dependencias": "Viper (a ficha cita o diretório indicado no Viper, detalhes no README); não informado mais.",
+    "conflitos": "não informado",
+    "destinos": "Pasta mods no diretório do jogo indicado no Viper (ver README).",
+    "triagem": "importavel",
+    "arquivos": "Conteúdo do arquivo 1.0 okhlazhdennyjj-perevod-na-gta6_1796844196_932146.7z"
+  },
+  "e04601319fe66b52831d69829dfa20ac3758321b9b482ba83abcbdfd1e6aff3b": {
+    "id": "249642",
+    "nome": "ExtendedShops — every hairstyle, tattoo and NPC style in the shops",
+    "dependencias": "GTA 6 build 1.0.2.1 num runner baseado em larp (testado pelo autor em LarpCity 1.2.6 / CNF e Vodka 0.4.14); VISE 0.5.0 ou mais recente; em outros builds o mod não faz nada.",
+    "conflitos": "Em conflito potencial com outros mods que hookam a mesma função do jogo (1.1.2 corrige compra de estilos bloqueados/NPC e Remove tiles quando outro mod hooka a mesma função). Compatibilidade com Wardrobe Studio (versão 1.2.1 do autor, fora do site).",
+    "destinos": "Instalador Easy: ExtendedShops-Setup-1.0.31.exe (acha o runner LarpCity ou Vodka, instala a VISE se quiser e adiciona desinstalador). Manual: copiar a pasta bin do arquivo para a pasta bin do runner (a que tem vise.ini; no Vodka, a pasta com vodka.exe). Config F4 (vise-menu)/ini; pastas de estilos convertidos e ExtendedShops.log.",
+    "triagem": "importavel",
+    "arquivos": "ExtendedShops-Setup-1.0.31.exe; pasta bin (inclui ExtendedShops_core.dll); extensão .ini; ExtendedShops.log; body_fit_files.log"
+  },
+  "a3925e2156b983c36093bae751876161eb187ad883cb20e62f4cbb7f7f78bb7a": {
+    "id": "249601",
+    "nome": "VImenu — mod menu: god mode, vehicle and weapon spawner, weather, teleport",
+    "dependencias": "Um ASI loader (Ultimate ASI Loader x64) ou VISE; o mod escolhe o runtime no início (plugin da VISE ou ASI standalone); precisa do único build de jogo suportado, que detecta sozinho (em outro build o overlay abre e diz que a ponte de natives não foi anexada); sob VISE, spawn de veículos, armas e presets de pintura também precisam desse build; tudo offline, sem código de rede.",
+    "conflitos": "Usar VImenu, ViceCam e ViceDrive na mesma versão 1.2.1 (hook de tick compartilhado com mutex Local\\ViceSuite_ScriptHook_Lock, evitam patch simultâneo).",
+    "destinos": "Com ASI loader: Ultimate ASI Loader (x64) na pasta raiz do jogo como dinput8.dll, winmm.dll ou version.dll; VImenu.asi na pasta raiz, em plugins ou scripts. Com VISE: instalar VISE e colocar VImenu.asi em plugins. Config e logs em %LOCALAPPDATA%\\ViceSuite\\VImenu\\ (um ini antigo ao lado do .asi é copiado para lá uma vez).",
+    "triagem": "importavel",
+    "arquivos": "VImenu.asi; VImenu.ini; VImenuWaypoints.ini; %LOCALAPPDATA%\\ViceSuite\\VImenu\\ (configurações e logs)"
+  },
+  "c9c0f8397811b0554faeadf7c276172e6ea898f98796626e0ee66f81f76c1f27": {
+    "id": "249687",
+    "nome": "Pool+ — overhead camera and 9-ball against the computer",
+    "dependencias": "VISE (construído contra VISE 0.3.2); jogo build 1.0.2.1 sob LarpCity (Windows).",
+    "conflitos": "Atualizando de PoolOverhead ou NineBall: remover PoolOverhead.asi, NineBall.asi e nineball_hud.luau; se ainda carregados, o Pool+ desliga o recurso correspondente e avisa no log. 8-ball nunca é tocado; o jogo continua em 8-ball se a verificação de bytes falhar.",
+    "destinos": "Pasta de plugins da VISE: plugins\\PoolPlus.asi e plugins\\PoolPlus.ini; pasta de scripts da VISE: scripts\\poolplus_hud.luau. Instalar a VISE ao lado do exe do runner (para larp, em bin) ou deixar a aba Mods do Ignition instalar.",
+    "triagem": "importavel",
+    "arquivos": "plugins\\PoolPlus.asi; plugins\\PoolPlus.ini; scripts\\poolplus_hud.luau"
+  },
+  "ba80684e4321fce36447d1eedc117f7ec23ce5ca7b0d1e10660232e2ed00b40d": {
+    "id": "249620",
+    "nome": "Flying Cars — San Andreas flying cars: call CJ or type RIPAZHA",
+    "dependencias": "GTA 6 build Xbox Series 1.0.2.1 num emulador baseado em LarpCity (testado pelo autor em CNF / LarpCity 1.2.6); VISE 0.3.1 ou mais recente com vise-luau.asi.",
+    "conflitos": "não informado",
+    "destinos": "Pasta bin do emulador (a que tem vise.ini): copiar o conteúdo da pasta bin do arquivo — gera bin\\scripts\\FlyingCars.luau, bin\\plugins\\FlyingCars.asi e bin\\plugins\\FlyingCars\\FlyingCars.ini. Arquivos opcionais (música, som, imagem) em bin\\plugins\\FlyingCars.",
+    "triagem": "importavel",
+    "arquivos": "bin\\scripts\\FlyingCars.luau; bin\\plugins\\FlyingCars.asi; bin\\plugins\\FlyingCars\\FlyingCars.ini; opcionais: music.mp3, activate.mp3, contact.png ou contact.jpg em bin\\plugins\\FlyingCars; log bin\\vise.log"
+  },
+  "1ae4b13a434fc200094dccf40c5477d69756dd9f3806ac0ff0844f745fa22790": {
+    "id": "249657",
+    "nome": "SunBurn — mod menu: spawning, animal model changer, bodyguards and camera",
+    "dependencias": "Windows 10/11; GTA 6 build Xbox Series 1.0.2.1 sob VIctory, foxhound, darner, Ocean Drive ou larp (incluindo o build do GIMZZY e larp-amd); fork do menu Kerosene rodando no ViceHook. Em outro build a maioria das linhas mostra N/A.",
+    "conflitos": "Manter só uma cópia do SunBurn na pasta mods (o aviso aparece na ficha). Só offline; nunca toca o online.",
+    "destinos": "Arquivo VIctory (VIctory, foxhound, darner, Ocean Drive): copiar a pasta mods do arquivo para a pasta mods do emulador, substituindo arquivos — %LOCALAPPDATA%\\victory\\mods (darner: %LOCALAPPDATA%\\darner\\mods). Arquivo larp (CNF, GIMZZY, larp-amd): copiar as pastas bin e mods para a pasta do larp (a que tem series-x.cmd, ou play.cmd no build do GIMZZY).",
+    "triagem": "importavel",
+    "arquivos": "pasta mods; pasta bin (inclui bin\\xinput1_4.dll)"
+  },
+  "1819b318deb9b97b0abf2d552df6cb2bff5f2d8f3d6ff2cf8d026082fa841e36": {
+    "id": "249728",
+    "nome": "Spooner — place objects from a free camera (Kerosene)",
+    "dependencias": "Kerosene 0.10.0 ou mais recente (API de add-on 1.1); GTA VI build 1.0.2.1 (Xbox); testado só com larp.",
+    "conflitos": "Em outros builds ainda move coisas mas recusa gerar (spawn). Não declarados outros.",
+    "destinos": "Pasta mods, ao lado de Kerosene.asi e ViceHook.dll: copiar Spooner.asi para a pasta mods. Ajustes em mods\\Kerosene\\addons\\kyuhl.spooner\\ (apagar para esquecer).",
+    "triagem": "importavel",
+    "arquivos": "Spooner.asi; mods\\Kerosene\\addons\\kyuhl.spooner\\ (pasta de configurações)"
+  },
+  "a05f67439754b83202cd53c5381f07b31138179e66c1270e1064cc69f568e116": {
+    "id": "249579",
+    "nome": "Achievements — Xbox-Style Achievement System for GTA 6 (Larp)",
+    "dependencias": "GTA 6 (Larp); suporta um build específico do jogo (em build incompatível desativa sozinho e grava o motivo em achievements.log); teclado e controle.",
+    "conflitos": "não informado",
+    "destinos": "Pasta Larp\\mods (criar se não existir). Progresso guardado em %LOCALAPPDATA%\\victory\\Achievements; ícones personalizados na subpasta icons.",
+    "triagem": "importavel",
+    "arquivos": "Achievements.dll; subpasta icons (PNGs nomeados pelo ID, ex.: 50.png); achievements.log"
+  },
+  "1940c962394049ecb85ee4cd7a93441e8bb074bd4a9d94f40cf64127f6fd2598": {
+    "id": "249605",
+    "nome": "PlayStation, Switch and keyboard button icons instead of Xbox",
+    "dependencias": "GTA 6 build Xbox Series 1.0.2.1 sob larp (CNF e Enhanced Larp incluídos) e Darner; funciona só com larp e Darner (VODKA, VIctory e outros builds não suportados pelo autor).",
+    "conflitos": "Já havendo um dxgi.dll (por exemplo, Menyoo), o instalador faz backup e encadeia em vez de sobrescrever; se Menyoo ou outro mod atualizar e sobrescrever dxgi.dll, rodar Install outra vez. VODKA, VIctory e outros não suportados.",
+    "destinos": "Não informado explicitamente (instalador altera dxgi.dll na pasta do jogo/runner).",
+    "triagem": "importavel",
+    "arquivos": "GTA_VI_Button_Icons_Installer.exe (instalador); dxgi.dll (proxy instalado pelo instalador, com backup encadeado se já houver — cita Menyoo como exemplo)"
+  },
+  "fd5dd92176c3851f0377e449fc436edeac95972ef46010e626cba75312859bd3": {
+    "id": "249621",
+    "nome": "Achievements: unlock toasts and a list with progress",
+    "dependencias": "Portas PC: larp, Vodka, MiniXS, larp-amd, victory-bogdy e JustCity; Jaxe: o mod acha os saves pelo JAXE_DATA_DIR (verificado pelo autor no Vodka 0.7.0).",
+    "conflitos": "1.3.1: a lista funciona mesmo com outro mod mostrando overlay; enquanto aberta, overlays de outros mods são recolhidos e voltam ao fechar; no Vodka o jogo não recebe input do controle com a lista aberta. vindo de 2.x apagar achievements folder antigo e get-icons.bat.",
+    "destinos": "Pasta mods da porta: colocar Achievements.dll (da pasta mods do arquivo) na pasta mods da sua porta (para larp, a pasta mods ao lado de larp.exe; criar se não existir).",
+    "triagem": "importavel",
+    "arquivos": "Achievements.dll (tudo em um arquivo: nomes/descrições em 5 idiomas, 54 ícones embutidos)"
+  },
+  "6c5ccdd3bf63b1ade385e8533258d75c163739b8d9c27293324d93d2578b2c7c": {
+    "id": "249748",
+    "nome": "Custom Radio — your own station with music, YouTube and Spotify",
+    "dependencias": "GTA 6 1.0.2.1 no PC com VISE instalada; runner suportado: larp / CNF-Larp, LARPSLOP, VIctory, ReVIctory, Vesper; Kerosene opcional (o instalador pode instalá-lo pela VISE — responder y ou /kerosene); yt-dlp, deno e ffmpeg (~150 MB) baixados automaticamente na primeira vez; Apple Music/TIDAL exigem o app instalado.",
+    "conflitos": "No Frontier, desligar o rádio embutido antes de instalar. Se o instalador da Kerosene já tiver substituído o loader da VISE (o que impede a VISE e o Custom Radio de carregar), o instalador oferece pôr o da VISE de volta. 1.7.2: o menu de configurações pode dividir o pause menu com a VISE 0.4.0; se a VISE parar de desenhar a roda, pode trocar para uma janela separada. 1.7.1: builds feitos com SDK de desenvolvimento falhavam na VISE estável 0.4.0 (abi_mismatch em vise.log).",
+    "destinos": "Pasta com o exe do runner (para larp, Larp\\bin\\), ao lado da VISE: plugins\\ — instalação manual copia a pasta plugins do arquivo; o .asi fica em plugins\\gta6-custom-radio.asi e a pasta em plugins\\gta6-custom-radio\\; músicas em plugins\\gta6-custom-radio\\music\\; configurações em radio.ini.",
+    "triagem": "importavel",
+    "arquivos": "plugins\\gta6-custom-radio.asi; plugins\\gta6-custom-radio\\ (pasta); plugins\\gta6-custom-radio\\music\\; radio.ini; youtube.txt (links de playlist/album/vídeo, um por linha); logo.png; logo-off.png; subsonic.ini; Install-GTA6-Custom-Radio.cmd"
+  },
+  "5f35da6a9e4788bd4fc4a3ece8a729143221390f12138390295e70a8fda650ca": {
+    "id": "249868",
+    "nome": "ViceHook",
+    "dependencias": "Build Xbox Series 1.0.2.1 sob VIctory, darner, larp ou VODKA. Kerosene é a opção padrão de menu no instalador (0.15.0), ViceMenu ou nenhum; opcionalmente vicerpf 0.4.0 embutido.",
+    "conflitos": "Não substitui a ViceHook.dll do VISE sem -Replace; uma copia renomeada do ViceHook fica desativada; vicehook nao roda com outro ViceHook; Kerosene não executa mods Lua (usar ViceMenu). Compatível com VISE, ScriptHook VI fork (Chiev VI) e Menyoo DX12; vice-versa plugins VISE/ScriptHook VI rodam nos hosts próprios.",
+    "destinos": "instalar: rodar install.bat (Linux: sh install.sh); manual: copiar bin\\ViceHook.dll e bin\\ViceMenu.asi para a pasta mods da layer (VIctory: %LOCALAPPDATA%\\victory\\mods). vicerpf para %LOCALAPPDATA%\\ViceHook\\vicerpf (0.4.0). ViceHook.ini e ViceMenu.ini na mesma pasta.",
+    "triagem": "importavel",
+    "arquivos": "bin\\ViceHook.dll, bin\\ViceMenu.asi, ViceHook.ini, ViceMenu.ini, ViceMenu.theme, docs/COMPAT.md, docs/INSTALL etc., vicerpf/ (vicerpf_mods.dll), ViceHook.log, ViceHook-crash.txt, xinput1_4.dll (opcional, só GIMZZY)."
+  },
+  "9baca1861ef6515c57c32847cca1df6231110777efaa35053d5886b28d1c40b0": {
+    "id": "249850",
+    "nome": "Grand Theft Menu (GTM)",
+    "dependencias": "PS5: PS5 ou PS5 Pro com jailbreak (Y2JB ou WebKit Autoloader), firmware compatível, jogo 01.002.001 (PPSA38500), Payload Manager; ViceTuner 2.3.1 opcional (frame gen/120 Hz). PC: Windows 10/11 x64, build Xbox Series 1.0.2.1 (game_scarlett_master.exe) sob LarpCity ou Vodka. ScriptHook VI não é mais necessário desde 0.8.0.",
+    "conflitos": "Patches, ViceTuner e Vice Extras só no PS5 por agora; não abrir dois loaders no PS5; ViceHook pode ficar na mesma pasta mods.",
+    "destinos": "PS5: GTM_Loader.elf (recomendado), GTM+VT_Loader.elf (com ViceTuner 2.3.1) ou GTM.elf via Payload Manager/USB ou porta 9021; settings em /data/GTM. PC: rodar GTM_PC_Installer.bat e escolher pasta do LarpCity ou Vodka; manual: copiar conteúdo de payload para a pasta mods do runner; hotkeys em mods\\GTM\\hotkeys.ini.",
+    "triagem": "importavel",
+    "arquivos": "GTM_v0.9.0_PS5.zip (GTM_Loader.elf, GTM+VT_Loader.elf, GTM.elf), GTM_v0.9.0_PC-XBOX.zip, GTM_PC_Installer.bat, payload/, mods\\GTM\\hotkeys.ini, GTM_Host.dll."
+  },
+  "e2a28471d94b984eddc01dc449057c053933fd467e701cbbe5043bfdbaeb46c5": {
+    "id": "249908",
+    "nome": "Cookie Trainer",
+    "dependencias": "Game build Xbox 1.0.2.1; roda através do ViceHook (zips trazem ViceHook 0.13.0 build de suporte larp); builds VIctory, foxhound, Ocean Drive, darner, larp e variantes citadas.",
+    "conflitos": "install.bat remove segundo menu/ViceHook e Kerosene.asi; CookieAddons.asi é para rodar com Kerosene em vez do trainer.",
+    "destinos": "Escolher zip: victory-darner (VIctory, foxhound, Ocean Drive, darner) ou larp (larp/CNF, GIMZZY, larp-amd, larp-more-better, Nerr, Vodka, vodka-rdna, MiniXS, bandaid, SHADDER). Rodar install.bat. Manual: mods → %LOCALAPPDATA%\\victory\\mods ou %LOCALAPPDATA%\\darner\\mods; larp: copiar bin e mods para a pasta com series-x.cmd.",
+    "triagem": "importavel",
+    "arquivos": "install.bat, update.bat (pasta do jogo), mods/, bin\\xinput1_4.dll e SDL3 (no zip larp), CookieAddons.asi (com Kerosene.asi), install.sh/update.sh (Linux)."
+  },
+  "63c71d98d77069f8e9a7d308895abf12cc073c5c51c8993b4268017655ad2159": {
+    "id": "249900",
+    "nome": "ViceDrive",
+    "dependencias": "ASI loader (Ultimate ASI Loader) ou VISE; DirectX 12; Windows Media Foundation/WASAPI (nativos). Spotify (via controles de mídia do Windows) opcional; rede só para URLs de stations.json.",
+    "conflitos": "Chaves escolhidas para não conflitar com ViceMon, ViceCam e VImenu; usar todos os três na 1.2.1 (lock compartilhado do hook).",
+    "destinos": "Com ASI loader: Ultimate ASI Loader (x64) na raiz do jogo como dinput8.dll, winmm.dll ou version.dll; ViceDrive.asi na raiz, plugins ou scripts. Com VISE: ViceDrive.asi em plugins. Config/estações em %LOCALAPPDATA%\\ViceSuite\\ViceDrive\\.",
+    "triagem": "importavel",
+    "arquivos": "ViceDrive.asi, stations.json, playlists/ (mp3, wav, ogg, flac), ViceDrive.ini (opcional)."
+  },
+  "6e9cd1b3f9d1e7f9444734b1eab6b6c9e92933a4ad966c6ba22e33bc3583051a": {
+    "id": "249912",
+    "nome": "Japanese Language Setting",
+    "dependencias": "Build PC do GTA 6 sob larp.",
+    "conflitos": "Em build/código não suportado registra NOT_APPLIED e não altera nada.",
+    "destinos": "Pasta mods ao lado da pasta bin do larp (criar se necessário; larp também suporta bin\\mods — instalar só uma cópia). Não copiar a pasta src.",
+    "triagem": "importavel",
+    "arquivos": "all-languages.asi (versão 2, experimental); pasta src no arquivo; japanese-language.exe (upload original, standalone para desbloqueio temporário — não está no arquivo do hub)."
+  },
+  "825a7727980aaee9faeb8f1825960881a99916bbbba2d527d284ff4f1134c4fc": {
+    "id": "249915",
+    "nome": "truekeys",
+    "dependencias": "Hosts que carregam DLLs ao lado do exe do jogo (larp, larp-amd, whiplash) e PengVIn no Linux; opção de compatibilidade para VODKA (tick \"I use VODKA\"); substitui o FidelityFX loader (original vira amd_fidelityfx_loader_xbox_original.dll).",
+    "conflitos": "PengVIn com modo teclado próprio impede o start; instalar só uma cópia; Uninstall restaura tudo (remove truekeys.ini).",
+    "destinos": "Instalador truekeys.exe (aba Install → Browse pasta do jogo com o .exe → Install); truekeys.ini fica na pasta do jogo ao lado do .exe; truekeys-data ao lado do app.",
+    "triagem": "importavel",
+    "arquivos": "truekeys.exe, truekeys.dll (ao lado do app), truekeys.ini, truekeys-status.txt, truekeys.log (só com log on), truekeys-data/."
+  },
+  "67f269a96f7dfe75136b7ca88d453e7aff753c928200aa7f385b84aca748e203": {
+    "id": "249937",
+    "nome": "OpenVault",
+    "dependencias": "VISE instalado no runner (ex.: Vodka com VISE 0.4.0); build PC Xbox 1.0.2.1 exatamente (game_scarlett_master.exe).",
+    "conflitos": "block_alarm_start=1 impede missões que esperam alarme de assalto (usar 0); no_police_timer não totalmente testado; desliga-se sozinho se o build não bater.",
+    "destinos": "Pasta plugins do VISE; copiar vault-open.asi e vault-open.ini.",
+    "triagem": "importavel",
+    "arquivos": "vault-open.asi, vault-open.ini (enabled, models, radius, interval_ms, start_delay_s, full_open, retry_secs, probe, block_alarm, block_alarm_start, no_police_timer, site_interval_ms, diag); logs em vise.log ([vault-open])."
+  },
+  "da4a7030d6e9afbf64e85ec6258048fc118fdf817cd87803e53274db0a2d128f": {
+    "id": "249927",
+    "nome": "KeepMyHUD",
+    "dependencias": "ViceHook 0.6.1; testado com build 1.0.2.1 (build 1794606036), Windows x64, VODKA 0.6.3; compatível com NativeAim e BetterMoneyTransfer.",
+    "conflitos": "Compatível com BetterMoneyTransfer (declarado).",
+    "destinos": "Pasta mods ao lado de ViceHook.dll; extrair KeepMyHUD.dll e KeepMyHUD.ini.",
+    "triagem": "importavel",
+    "arquivos": "KeepMyHUD.dll, KeepMyHUD.ini."
+  },
+  "f9fe0da4c17f065648dd1ba1567060a0621fdc77b4091148830bceeb39e32c76": {
+    "id": "249942",
+    "nome": "QuicksilverVI",
+    "dependencias": "VISE instalado no runner; build PC Xbox 1.0.2.1; runners listados pelo autor: CNF-Larp, LARPSLOP, ReVIctory, Vesper e xmem.",
+    "conflitos": "Nenhum declarado.",
+    "destinos": "pasta plugins do VISE (ao lado do exe do runner): copiar plugins\\quicksilver.asi; opcionalmente quicksilver.ini na pasta acima de plugins (normalmente bin\\, ao lado de vise.ini).",
+    "triagem": "importavel",
+    "arquivos": "plugins\\quicksilver.asi, quicksilver.ini."
+  },
+  "5c3564c31fcce1ede8fe2a41fcfe89c38ae354fb2860a30ea25628d1f23aec02": {
+    "id": "249938",
+    "nome": "Persistent Bodyguard",
+    "dependencias": "ViceHook 0.10 ou mais novo; build PC Xbox 1.0.2.1 sob larp ou outra layer VIctory-based.",
+    "conflitos": "Em outros builds o mod se desliga; bug conhecido: carregar save pelo menu de pausa travou uma vez no teste; salvar, sair e reiniciar é seguro; com controle a linha TAKEDOWN não funciona (usar U); MARK e TAKEDOWN não ficam lado a lado no menu do jogo.",
+    "destinos": "Pasta mods ao lado de ViceHook.dll; copiar PersistentBodyguards.asi e a pasta PersistentBodyguards; para larp, colocar xinput1_4.dll (de bin\\larp no release do ViceHook) ao lado de larp.exe.",
+    "triagem": "importavel",
+    "arquivos": "PersistentBodyguards.asi, pasta PersistentBodyguards (PersistentBodyguards\\PersistentBodyguards.ini), xinput1_4.dll (larp)."
+  },
+  "26500ecb84880f8b25d1d483d3352bca3c51c0ab1bc11e7d0502e9fc49bc3be9": {
+    "id": "249946",
+    "nome": "Too Much Baggage",
+    "dependencias": "ViceHook funcionando; GTA 6 Xbox build 1.0.2.1 (build 1794606036) sob VODKA; ViceHook e VODKA não incluídos.",
+    "conflitos": "Nenhum declarado; se a entrada não aparecer, checar ViceHook.log (GameInput incompatível do VODKA).",
+    "destinos": "Pasta mods que contém ViceHook.dll; copiar StashBag.asi e a pasta inteira StashBagUI; StashBag.ini fica ao lado do plugin.",
+    "triagem": "importavel",
+    "arquivos": "StashBag.asi, pasta StashBagUI, StashBag.ini."
+  },
+  "613c63543d27d242fd2454de6ff24fcd14aa76acd79d163ec9c68a373a645e17": {
+    "id": "249943",
+    "nome": "Home Sweet Home",
+    "dependencias": "ViceHook (0.3.2 incluído no arquivo); build Xbox 1.0.2.1; testado com LarpCity 1.3.0 (Community CNF-Larp).",
+    "conflitos": "Recomendado usar do Capítulo 3 em diante (sem checagem de capítulo; Capítulo 2 não testado); atividades do Capítulo 1 opcionais podem impor comportamento do capítulo.",
+    "destinos": "Americas Launcher / Community CNF-Larp: Mods → Larpcity (Community) → Open mods folder (padrão %LOCALAPPDATA%\\CNF-Larp-Community\\mods); VODKA ou LarpCity standalone: pasta mods ao lado de vodka.exe ou larp.exe (criar se faltar).",
+    "triagem": "importavel",
+    "arquivos": "HomeSweetHome.asi, HomeSweetHome.early.ini, HomeSweetHome.ini, ViceHook.dll 0.3.2 (se não houver)."
+  },
+  "3ab163522c40e17c77d673855e753e207f2779f07d72ba892308c28c02495f54": {
+    "id": "249949",
+    "nome": "Sprint Indoors & Hotel Fast Travel",
+    "dependencias": "ViceHook 0.7.0 ou mais novo (setup pode baixar); jogo 1.0.2.1; ports VODKA, larp family, MiniXS, victory-bogdy, darner (testado em VODKA e LarpCity).",
+    "conflitos": "Funciona ao lado do Kerosene; verificação de missão nova pode falhar em algumas missões.",
+    "destinos": "Setup: SprintIndoorsHotelFastTravel-Setup.exe encontra o jogo e os ports (VODKA, família larp, MiniXS, victory-bogdy, darner). Manual: copiar manual-install\\mods para a pasta mods do port; em port só-VISE copiar manual-install\\scripts\\*.luau para scripts do VISE (só sprint, sem hotéis).",
+    "triagem": "importavel",
+    "arquivos": "SprintIndoorsHotelFastTravel-Setup.exe, manual-install\\mods, manual-install\\scripts\\*.luau, SprintIndoorsHotelFastTravel-hotels.ini."
+  },
+  "07aca668f166bd896512e932180bb188855a1e194add10555a74284da28ce8d5": {
+    "id": "249987",
+    "nome": "TrueKeys",
+    "dependencias": "Nenhuma informada; atribuições: versão 0.6.x do projeto truekeys (TrueKeys mesma base).",
+    "conflitos": "Nenhum declarado.",
+    "destinos": "Instalador (aba Install): apontar a pasta Games com o executável do jogo; truekeys.ini fica junto ao .exe do jogo.",
+    "triagem": "importavel",
+    "arquivos": "Instalador (truekeys.exe), truekeys.ini ([mouse]: sensitivity, aim_sensitivity, vehicle_sensitivity, vehicle_auto_center)."
+  },
+  "a75e5869c8e5ed4e09896406a1928c69e50c42b9b351f1c4c4fa6ae01ab225e5": {
+    "id": "250006",
+    "nome": "WorkshopVI Trainer",
+    "dependencias": "Game build Xbox 1.0.2.1; builds Vodka, CNF-Larp, Larp, LarpCity, Darner ou VIctory; roda via ViceHook (versão exigida no arquivo); base Kerosene; usa vicerpf para imagens de menus (do arquivos do jogo).",
+    "conflitos": "Nenhum declarado; autor não testou em Darner ou VIctory.",
+    "destinos": "Rodar WorkshopVI-Setup.exe: encontra o runner (Vodka, CNF-Larp, Larp, LarpCity, Darner, VIctory) e instala ViceHook.dll e WorkshopTrainer.asi na pasta mods.",
+    "triagem": "importavel",
+    "arquivos": "WorkshopVI-Setup.exe, WorkshopTrainer.asi, ViceHook.dll, VALIDATION.txt, source/WorkshopVI-source.zip."
+  },
+  "744b94855167fe3f02bb11d5c9677496ea99876082082e3e1b71c7409e202f2f": {
+    "id": "250082",
+    "nome": "GPS HUD (GpsArrows)",
+    "dependencias": "VISE 0.5.0 ou mais recente; build do jogo 1.0.2.1; usa o header do VISE (letilav0, MIT), wrappers nativos do ViceHook (Ethan Aldrich) e o banco de natives da comunidade",
+    "conflitos": "Em outras versoes do jogo o mod nao mostra setas (o vise.log explica o motivo); as opcoes de setas LED da estrada foram removidas (Marker=0): as configuracoes Model, Tint, Highlight etc. ainda presentes no GpsArrows.ini sao ignoradas",
+    "destinos": "pasta de plugins do VISE (onde fica vise_core.dll)",
+    "triagem": "importavel",
+    "arquivos": "GpsArrows.asi; GpsArrows.ini (criado na primeira execucao ao lado do .asi)"
+  },
+  "79ab1570bbb2fd69dede870e6e1f157a1018ac6533afe25b08ed1c3aaf145995": {
+    "id": "250115",
+    "nome": "Leonida Map Tracker",
+    "dependencias": "ViceHook 0.10.0 (versao oficial) ou 0.3.3 (a copia incluida no Kerosene 0.11); build 1794606036 (Xbox Series 1.0.2.1); roda sob VODKA (testado com ViceHook 0.10.0 e 0.3.3; LarpCity nao testado); derivado de LeonidaInteractiveMap 1.0.0 (id 250119)",
+    "conflitos": "Usar um mod de mapa por vez: remover o LeonidaMap.asi original; manter so uma copia do .asi (copia antiga em mods ou plugins tambem e carregada); teclas N, C e Tab entravam em conflito com o mod TrueKeys (o mod avisa uma vez na tela; pode-se trocar em menu_key/quick_collect_key/quick_source_key no LeonidaMap\\LeonidaNativeMap.ini)",
+    "destinos": "pasta de mods do jogo (a mesma que tem ViceHook.dll); pasta LeonidaMap (config em LeonidaMap\\LeonidaNativeMap.ini; filtros em LeonidaMap\\filters.txt; presets em LeonidaMap\\presets.txt; progress.json, learned_items.txt e pastas data e icons dentro dela)",
+    "triagem": "importavel",
+    "arquivos": "LeonidaNativeMap.asi; pasta LeonidaMap (com data, icons, LeonidaNativeMap.ini, progress.json, learned_items.txt, filters.txt, presets.txt)"
+  },
+  "bd4f6542706bab50ad9e84936e1af44d55d79e0dfc34ae78fb58dcde316d0748": {
+    "id": "250159",
+    "nome": "iFruit Store",
+    "dependencias": "build PC do jogo sob VODKA (build Xbox); .NET Framework 4.x para o app demo Home Panel; apps sao programas Windows separados que falam com o plugin por localhost (manifest.json e layout.json)",
+    "conflitos": "Nao informado",
+    "destinos": "pasta de mods do launcher VODKA; mods\\ifruit\\apps\\home_panel\\ (para o app demo Home Panel)",
+    "triagem": "importavel",
+    "arquivos": "ifruit_store.dll; home_panel.zip (extrair, devendo conter manifest.json, layout.json e HomePanel.exe diretamente)"
+  },
+  "51d0e827e2a2d23aa2b7616e09fb06e338f58fd8ffe6b6b13a934030c59f9f11": {
+    "id": "249914",
+    "nome": "Our Radio",
+    "dependencias": "ViceHook (carrega .asi da pasta mods do runner); testado no build Xbox 1.0.2.1 sob CNF/LARP 1.1.6 com ViceHook 0.3.2; outros builds não testados.",
+    "conflitos": "Não funciona com fones, rádios portáteis, On Demand ou rádios de NPC; motos e barcos não verificados.",
+    "destinos": "Colocar our-radio.asi diretamente em \\mods\\; criar \\mods\\our-radio\\music\\ e copiar a música; station.txt em mods\\our-radio\\.",
+    "triagem": "importavel",
+    "arquivos": "our-radio.asi, mods\\our-radio\\station.txt, mods\\our-radio\\music\\ (mp3, m4a, flac, ogg, wav)."
+  },
+  "a1c50095e0cf4bfbd198383c7d0473f1b96d507d49c04dbbeed9dcb6f3c27d73": {
+    "id": "250191",
+    "nome": "QQ Music Radio",
+    "dependencias": "Windows 64 bits; build 1.0.2.1 sob VODKA; cliente QQ Music PC rodando (tocar uma musica, pausar e manter o cliente aberto); VISE 0.5.0 (versao Plugins exige VISE 0.5.0 ja instalado e vise.ini com enable_overlay = true); inclui VISE 0.5.0 e perfis no arquivo Full; letras vem do cache QRC local do QQ Music",
+    "conflitos": "Se ja existir xinput1_4.dll, Kerosene ou ViceHook, verificar a compatibilidade entre carregadores antes de sobrescrever arquivos; selecao de pista em LT/RT desativada para nao disparar com acelerador/freio; nao informado conflito com o Radio Wheel (id 250266), que integra o Custom Radio",
+    "destinos": "pasta com vodka.exe; arquivos em plugins\\ (ao lado das tres DLLs de idioma); plugins\\gta6-custom-radio\\radio.log",
+    "triagem": "importavel",
+    "arquivos": "plugins\\gta6-custom-radio.asi; plugins\\qqradio-titles.asi; tres DLLs de idioma; duas opcoes de arquivo: 'Full' (com o carregador VISE 0.5.0, xinput1_4.dll e vise_core.dll, e perfis para 1.0.2.1) ou 'Plugins' (so os plugins); radio.ini; lyrics.ini (delay_ms); logo.png (opcional, 256x256, ao lado do radio.ini)"
+  },
+  "92a3109f0933a5357bcd6a4cce281ff9dbe6c2550c82037507b72fd7a981fb38": {
+    "id": "250047",
+    "nome": "Mission & Moments Replay",
+    "dependencias": "build do jogo 1.0.2.1 em LarpCity ou em Vodka (manter os nomes de pasta CNF-Larp-Community e Vodka criados pelos instaladores); ViceHook 0.9.0 ou superior; pacote vicerpf (5 MB) baixado com consentimento pelo Get lists.cmd, com verificacao de checksum; construido sobre ViceHook, vicerpf (Ethan Aldrich / 0x000NULL), VISE (letilav0), OpenRage e vi-natives (ragetools)",
+    "conflitos": "Nunca salvar manualmente durante um replay (o save fica com a historia antiga e o mod nao consegue reparar; se aparecer 'THIS STORY IS FROM A REPLAY', carregar o save manual); backups nunca sao apagados pelo mod; nao informado conflito com outros mods",
+    "destinos": "pasta de mods do jogo: %LOCALAPPDATA%\\CNF-Larp-Community\\mods (LarpCity) ou %LOCALAPPDATA%\\Vodka\\mods (Vodka); Get lists.cmd rodado dentro da pasta mods\\MissionReplay; backups em mods\\MissionReplay\\backups; nomes antigos em names-old.txt",
+    "triagem": "importavel",
+    "arquivos": "MissionReplay.asi; pasta MissionReplay; Get lists.cmd; names-old.txt (copia dos nomes proprios)"
+  },
+  "4c6b002008e83e4bf462099e5b5b43dcd34723ce8982083a26004e5afcf0772c": {
+    "id": "218744",
+    "nome": "Official game art in a zombie apocalypse style",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha"
+  },
+  "561598e6d0a2177ab7c17c31dee18ee060b79d72c63b01d99564b1b4d86f92b4": {
+    "id": "218748",
+    "nome": "GTA 6 Fan Art",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "e154dd5c7f34c44d10ccc10340bc4314fb637eaca2f91d49363a1e745522a17f": {
+    "id": "218752",
+    "nome": "Wallpaper with Sunset from the Trailer",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "d8ac3b7c207691d8b26aa711e96723e8ffd5588afb9f7e7d9642b8dbfd350abf": {
+    "id": "218746",
+    "nome": "PS5 Controller Wallpaper in GTA 6 Style",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) e 2160x3840)"
+  },
+  "7d8307b3e3a403e58c9dd3b5e0ad0dd1e3fe24d6eb273205d8914c3892116634": {
+    "id": "218775",
+    "nome": "Grand Theft Auto VI Logo",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição: PNG 4000x4000px)"
+  },
+  "20465ca52d2019576e3f64f65aa5667c96a4f431df373a27340de542aad6b465": {
+    "id": "218750",
+    "nome": "Lucia Wallpapers",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "050bedc3f74815a6fe4dad46f192643cf1e93d79f9abfbcf9ccecba40699924e": {
+    "id": "218781",
+    "nome": "Lucia from GTA 6 Wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "79b3e28b41ace5f69679c1459cb0a99ad6cde7acdfe93905eb13692493ff3fec": {
+    "id": "249735",
+    "nome": "Kickback — DualSense adaptive triggers for every car",
+    "dependencias": "DualSense; larp (não Darner) com os gatilhos adaptativos do larp ligados (LARP_DS_TRIGGERS diferente de 0, força do gatilho não em Off); VISE.",
+    "conflitos": "Não funciona no Darner (precisa ser larp); precisa dos gatilhos adaptativos ligados no larp; não usa L2 do jogo em barcos e deixa bicicletas, aeronaves e trens para o larp.",
+    "destinos": "Instalar a VISE na pasta bin do larp (ao lado de larp.exe); copiar a pasta plugins do zip para bin (plugins\\). Configuração do usuário em plugins\\Kickback.user.ini.",
+    "triagem": "importavel",
+    "arquivos": "plugins\\Kickback.asi; Kickback.ini; plugins\\Kickback.user.ini (ajustes próprios, nunca tocados por atualizações)"
+  },
+  "28790141ee129c09a3356ab1febf66deb3d7fbefe0aa2976b35da08d0ea91c26": {
+    "id": "249911",
+    "nome": "JasonPiss",
+    "dependencias": "ViceHook 0.3.2 ou mais novo.",
+    "conflitos": "Nenhum declarado.",
+    "destinos": "Pasta mods do jogo (onde está ViceHook.dll); copiar JasonPiss.asi e JasonPiss.ini da pasta mods do arquivo.",
+    "triagem": "importavel",
+    "arquivos": "JasonPiss.asi, JasonPiss.ini (criado na primeira execução)."
+  },
+  "1834e9fb1d71f5a5bc9c174db24402a30cc508ad559cd2c42bfe00b556cc756a": {
+    "id": "249941",
+    "nome": "x3GPS",
+    "dependencias": "Build jogo 1.0.2.1; larp; sem script extender.",
+    "conflitos": "Em outros builds não faz nada e registra em x3gps.log; rotas de missão não testadas; não planeja rota a pé.",
+    "destinos": "Pasta mods do larp: %LOCALAPPDATA%\\larp\\mods (criar se faltar).",
+    "triagem": "importavel",
+    "arquivos": "x3GPS.dll; x3gps.ini (criado quando uma config muda); x3gps.log."
+  },
+  "7d3e4229565c8f48846d91af2122188a3de0a70652a9aa99463b63227dd294a7": {
+    "id": "249766",
+    "nome": "Local Achievements — achievement notices and an F7 list [VODKA]",
+    "dependencias": "Build PC (VODKA, LarpCity e outros); testado pelo autor no VODKA 0.7.0 e 0.7.1 e no Kelvaroq com GTA VI 1.0.2.1 (a seta do mapa e a pausa precisam dessa versão do jogo).",
+    "conflitos": "Se o emulador já tiver conquistas embutidas, o mod se afasta para nada aparecer duas vezes. Não declarados outros conflitos.",
+    "destinos": "Raiz do emulador, ao lado de vodka.exe: descompactar o arquivo lá pra ficar mods\\local_achievements.dll; o pacote de fotos vai na mesma pasta: mods\\local_achievements.pak. Dados/config: mods\\Local-interactives\\ (local_achievements.txt e local_achievements.log). No Kelvaroq: Mods → Add a mod… → local_achievements.dll e depois Open mods folder para colocar o .pak.",
+    "triagem": "importavel",
+    "arquivos": "mods\\local_achievements.dll; mods\\local_achievements.pak (pacote de fotos, ~650 MB, separado); mods\\Local-interactives\\local_achievements.txt; mods\\Local-interactives\\local_achievements.log"
+  },
+  "b7512c48a29b661c709635908ab5ba40559bb0ac5d08f183115a601e5ccd7234": {
+    "id": "250005",
+    "nome": "ViceHA",
+    "dependencias": "Home Assistant com Mosquitto broker e integração MQTT; ViceHook (0.9.0 incluído no zip); roda onde ViceHook roda (VODKA, larp e forks, VIctory, darner).",
+    "conflitos": "Nenhum declarado.",
+    "destinos": "Mods folder do runner encontrada pelo instalador (auto VODKA ou manual); ViceHA.asi, ViceHA.ini e ViceHook.dll na pasta mods; backup em mods\\ViceHA-backup.",
+    "triagem": "importavel",
+    "arquivos": "ViceHA-Setup.exe, ViceHA-0.3.1.zip (mods com ViceHA, ViceHook 0.9.0 e ViceHA.ini), lights.yaml, game_events.yaml, INSTALL.txt."
+  },
+  "af7c5bb0e35dcda178db5151721158d3e5fc57b175d43af65a232249b40fffca": {
+    "id": "249948",
+    "nome": "IMZ Map Editor",
+    "dependencias": "ViceHook 0.2.1 a 0.5.0; build PC 1.0.2.1 num port que carrega .asi (testado em LarpCity).",
+    "conflitos": "Nenhum declarado; lista de props/veículos/base vem do Kerosene (créditos).",
+    "destinos": "Pasta mods; copiar IMZMapEditor.asi e a pasta IMZMapEditor.",
+    "triagem": "importavel",
+    "arquivos": "IMZMapEditor.asi, pasta IMZMapEditor."
+  },
+  "6245d97a78a45e1443319159987bfe6466c6ea07271b3bb8eb219e20f92d1d2e": {
+    "id": "250119",
+    "nome": "Leonida Interactive Map",
+    "dependencias": "port PC com ViceHook.dll na pasta mods; roda em LarpCity / larp (testado em LarpCity larp-v1.3.1-rc4 / larp-amd); o autor nao indica versao de ViceHook, apenas que ViceHook.dll deve estar na pasta mods",
+    "conflitos": "Instalar apenas um .asi das duas edicoes; a ficha nao declara conflito com o Leonida Map Tracker (id 250115), derivado deste projeto, cuja ficha pede para remover o LeonidaMap.asi original",
+    "destinos": "pasta mods do jogo (a que tem ViceHook.dll); pasta mods\\LeonidaMap",
+    "triagem": "importavel",
+    "arquivos": "LeonidaNativeMap.asi ou LeonidaMap.asi (instalar apenas um); pasta LeonidaMap (progress.json)"
+  },
+  "584084a054447be11c2feeaf8acf4b81c7b57125a613427e28ec0c5fa742300a": {
+    "id": "249913",
+    "nome": "GTA VI Spotify Radio",
+    "dependencias": "Build PC Xbox 1.0.2.1 sob larp v1.0.6+; autor testou em VODKA com VISE; app desktop do Spotify (Free ou Premium, não web player); Windows 11 (Win10 não testado).",
+    "conflitos": "Corrigido em 0.3.2: funciona ao lado do VISE e de outros mods que fazem hook de texto; não toma mais o sound id do VCRR.",
+    "destinos": "Larp\\mods\\ (ao lado de Larp\\bin\\, criar se faltar); em outros runtimes onde o loader .asi procura, ex. plugins\\ do VISE.",
+    "triagem": "importavel",
+    "arquivos": "vi_radio.asi, vi_radio.toml (settings), icon_rgba.bin (opcional)."
+  },
+  "04f2ab1087e7fc638c33023a8b2477c82be769cddfe6e43c79eb102b9863eb1b": {
+    "id": "249440",
+    "nome": "VCPD MDT v2.1.3 — Mod Menu, Skins, Wardrobe and Leonida Map",
+    "dependencias": "Compatibilidade: LarpCity 1.2.4, Larp / CNF 1.1.6–1.2.3, Gimzzy-Larp 2.0, VIctory-Hydra, Darner, VIctory-NVIDIA e Kelvaroq; versão do jogo 1.0.2.1",
+    "conflitos": "Se já existir outra biblioteca xinput1_4.dll de terceiros, renomeá-la para xinput1_4_orig.dll. Não conflita com o Chaos Mod v2.1.3 (podem rodar juntos).",
+    "destinos": "Extrair GTA6-ModMenu-RU-v2.1.3.zip; copiar xinput1_4.dll para a pasta que contém victory.exe, darner.exe ou Kelvaroq.exe; para LarpCity 1.2.4 e CNF 1.2.x, usar a pasta bin que contém larp.exe; iniciar o jogo e carregar o mundo; executar GTA6-ModMenu-RU.bat.",
+    "triagem": "importavel",
+    "arquivos": "GTA6-ModMenu-RU-v2.1.3.zip; xinput1_4.dll; GTA6-ModMenu-RU.bat; renomear biblioteca de terceiros com o mesmo nome para xinput1_4_orig.dll"
+  },
+  "7f0340df985a082cc9df7d999180ef23eb1dbc9a39c0ed345e8387fc9da75640": {
+    "id": "249944",
+    "nome": "ViceNet",
+    "dependencias": "Build VIctory-based (larp, Vodka etc.) com VISE 0.3.1+; jogo 1.0.2.1; modelo de linguagem (OpenRouter, OpenAI, DeepSeek, Groq ou local LM Studio/Ollama/KoboldCpp); vozes Inworld/ElevenLabs ou locais Piper/Kokoro/Windows; Whisper local (~150 MB) opcional para voz.",
+    "conflitos": "Nenhum declarado; VISE Menu F5 deixou de abrir settings (Migrou para Mods page F10/dashboard).",
+    "destinos": "Runner: install.bat encontra a pasta com vise_core.dll e coloca ViceNet.asi e a pasta ViceNet em plugins; dashboard em http://localhost:8080.",
+    "triagem": "importavel",
+    "arquivos": "ViceNet.asi, pasta ViceNet, install.bat, uninstall.bat, ViceNet phone, plugins (Vice Hearts etc.)."
+  },
+  "fa98753ede993085e4b977d27abe24127126594d10eeacf2d3655f50d0a051a8": {
+    "id": "249966",
+    "nome": "VICE Menu",
+    "dependencias": "Instalação funcional do Kerosene primeiro (mesmo script hook); build Xbox 1.0.2.1 (Vodka, larp e outros).",
+    "conflitos": "Mantém o nome Kerosene.asi — só um dos dois roda; não rodar o update.bat do Kerosene depois (pode repor o menu original); para voltar, reinstalar Kerosene.",
+    "destinos": "Porta mods do port (Vodka, larp etc.): copiar tudo de mods/ do arquivo, substituindo; antes, instalar Kerosene para o port e testar o menu.",
+    "triagem": "importavel",
+    "arquivos": "mods/, INSTALL.txt (no arquivo), Kerosene.asi (mantém o nome)."
+  },
+  "5031b49548e4aabad1acc18e65c589900521842216fcc968b86bfa99cfe205f0": {
+    "id": "250088",
+    "nome": "Taxi Leonida",
+    "dependencias": "build do jogo 1.0.2.1 em modo historia; runner Windows suportado pelo VISE (desenvolvido em setup VODKA/LARP; outros runners e builds nao verificados); VISE v0.5.2 com o plugin Luau e com _CREATE_PED e _ADD_CASH disponiveis (o vise.log mostra se algum bridge falta)",
+    "conflitos": "Remover qualquer copia antiga do servico e o 03-taxi-leonida.luau legado, mantendo apenas um script de taxista; o waypoint manual precisa ser limpo antes de iniciar (conflito de GPS mostrado na tela); ao atualizar de 1.5.0, se precisar voltar para a versao antiga, restaurar o backup (o script antigo nao le o registro de carreira novo); nav experimental de 1.7.0 nao verificada em jogo: se instavel, voltar para 1.6.3",
+    "destinos": "pasta de scripts do VISE (tipicamente vodka-win64/scripts/); pasta taxi_us ao lado do script; scripts/.data/taxi-leonida-service.json",
+    "triagem": "importavel",
+    "arquivos": "taxi-leonida-service.luau; pasta taxi_us; scripts/.data/taxi-leonida-service.json; legado 03-taxi-leonida.luau (remover); taxi-toto.luau (spawner experimental, nao vem no arquivo e nao e necessario)"
+  },
+  "1b6330ffe80ab6c9573dad6a07bc5835f4f6ff240f04af062a08f3a293b2a7e7": {
+    "id": "250135",
+    "nome": "Rocket Powered Motorcycle Glider",
+    "dependencias": "VISE 0.6.0 ou mais recente com o plugin Luau (a 0.6.0 adicionou a chamada de criacao de objeto usada para o modelo das asas; versoes antigas voam, mas sem asas visiveis)",
+    "conflitos": "O god mode usa a flag de invencibilidade do personagem compartilhada com outros mods/trainers; o script so limpa o que ativou e um trainer que mantem o proprio god mode (como o VISE Menu) vence de qualquer forma; outras scripts podem dirigir o planador por eventos VISE (rocket-powered-motorcycle-glider:cmd e :state); nao colide com outras teclas",
+    "destinos": "pasta de scripts do VISE (ao lado do vise.ini, junto ao exe do jogo)",
+    "triagem": "importavel",
+    "arquivos": "rocket-powered-motorcycle-glider.luau"
+  },
+  "ffcd32c5292a6f1f44e8fa387fd3c805d597e3e52121a34f1a69a231f920cc66": {
+    "id": "183873",
+    "nome": "GTA 6 Wallpapers",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha"
+  },
+  "cfe749b2fc60215de49a8980ca1935cbf85f6021d7a5940a42e8b411a180d3fb": {
+    "id": "218742",
+    "nome": "Official Grand Theft Auto VI art",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) e 2160x3840)"
+  },
+  "d4d7900055f0ec49e6f5f0276587595cf46cead895ea01e96a4352fefd7cdf77": {
+    "id": "218743",
+    "nome": "Official game art in Russian style",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha"
+  },
+  "c720840453d8b4d55dcdcdba6ce834731a74b30863d5d77a7ba655d7625de3f9": {
+    "id": "218745",
+    "nome": "Fan-made GTA 6 logo",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) e 2160x3840)"
+  },
+  "df451fbea864df892c4220e399efc569accf49888162dbf4d15a6d4e1292046d": {
+    "id": "218747",
+    "nome": "Fan Art Grand Theft Auto VI",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "81a1d8e8577f99f9c893089fc7f806492318f3dfa1065fb269357a715798b26f": {
+    "id": "218749",
+    "nome": "Jason Wallpapers",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "82028f31428fcac237d8e14130665debbf09abddcc5b3ac3af3948db2eab29ac": {
+    "id": "218751",
+    "nome": "Ocean Beach trailer wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "ac0f33161772ee3ef6da8632f0daf95a416dca65293998af3e5de38ee8ffb87a": {
+    "id": "218753",
+    "nome": "Night Cityscape Wallpaper from the Trailer",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "7c6dd4eece6b78fea2ef78063d603dca3fadfd53614a28d062a83365c8fc40ca": {
+    "id": "218776",
+    "nome": "Logo with Jason and Lucia",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição: PNG 1024x1024px)"
+  },
+  "d3c5b6b28fe8b006adbe23d79cde5cca5bcf59e1bb0c51fdc1b5f49850586368": {
+    "id": "218777",
+    "nome": "GTA 6 Logo",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição: PNG 1920x1357px)"
+  },
+  "2a124b2173422635923c6a6c388b558b6b369b08c5c6f500a33a59fb6e3bd84d": {
+    "id": "218780",
+    "nome": "Night street wallpaper from the trailer",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "25d29cb303e72c9579818993e681d76bfe0d2d23fc70108ee9d61beb6bbf7559": {
+    "id": "218784",
+    "nome": "Lucia Trailer Wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "d38c0df532a5f28e762dfb757d3a15c809fa06853b636987da681aa9386cab5b": {
+    "id": "218783",
+    "nome": "Wallpapers with Jason and Lucia from the trailer",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC)"
+  },
+  "67b1ea04841f263dcd5a9f22be9169b4c90e0c68a96abe10cb157bade1cf3d7f": {
+    "id": "218809",
+    "nome": "Lucia Wallpaper from the Trailer",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K), sem menção à versão de celular)"
+  },
+  "01f9f640c94608e34c0052647fd4218b3c5ac71f00af78b3c87741c3581e1c6c": {
+    "id": "218785",
+    "nome": "Wallpaper with Jason and Lucia in the background of a Dodge Challenger",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "82f9b21caca8c913bf5a7d6d1ef9d2489b81925e030a21d9d78b22b000e8ad05": {
+    "id": "218811",
+    "nome": "Grand Theft Auto VI Style Wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 1920x1080 para PC e 1180x2556 para celular)"
+  },
+  "dffeb73cbae59dffa5e60d2947621988ff99ba87d1f5af449ec64c75f22f9796": {
+    "id": "218808",
+    "nome": "Minimalist GTA 6 logo wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "57e12856227dfcaf6d1ee420f8d6231c634a7fa02ddcb1d81151527c22ae25a6": {
+    "id": "218814",
+    "nome": "GTA 6 Style Wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "e31e5d8bd0e7f1820d7cbc22555cddb2773cbf98ca5fd9e1cceda5858b61775f": {
+    "id": "218810",
+    "nome": "Minimalist Logo Wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "fcfa2b1d3b11428dd26dcb8d709058bfc62e508b83214168cb686c22dcbd3ae6": {
+    "id": "218816",
+    "nome": "Wallpaper with a view of Ocean Boulevard",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "da7a57c10dd301674070951defe13f81f7e698d2b6e61ad088d42260d0d3000f": {
+    "id": "218813",
+    "nome": "Wallpapers with Jason and Lucia",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "acc692922b9203d7fa9f35c7bf69f4965dcf771434fd154345dcb3620081d5e5": {
+    "id": "218818",
+    "nome": "Wallpaper with a model from a trailer",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K))"
+  },
+  "ce9b0b4ad5d4a832feef946cb6aa56512d6fc50adeae2139aee30e882be486f5": {
+    "id": "218815",
+    "nome": "Jason and Lucia Sunset Wallpaper",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "78d8fc9c1748ec06f3f5027eb0cde6c34d0f5c2b13e3bc06c28e68ff061b9c6f": {
+    "id": "218820",
+    "nome": "Wallpaper with Jason and Lucia in pursuit",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "a5cecad8a3090ae1e026f5096a6cb09f548e57eb96b0d3eb961be157d34d26b1": {
+    "id": "218817",
+    "nome": "Fan-made wallpapers with Jason and Lucia",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K))"
+  },
+  "b3d2757a1531c2912968b093d3aedec0dff1aae867e663c2016e3094b706b5c2": {
+    "id": "218819",
+    "nome": "Wallpaper with Jason",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — imagem para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha (descrição cita 3840x2160 (4K) para PC e 2160x3840 para celular)"
+  },
+  "847096b085fb8c60fd265a3181aa1f0530c5d27f3fb66fbb38ab880740640457": {
+    "id": "223380",
+    "nome": "Трейлер GTA 6 - Русская озвучка",
+    "dependencias": "nenhuma (mídia, não é mod)",
+    "conflitos": "nenhum declarado",
+    "destinos": "não se aplica — vídeo para uso externo ao jogo (não há instalação)",
+    "triagem": "save_midia",
+    "arquivos": "não informado na ficha"
+  },
+  "433e20ddb44b463ba1889111b8df66605d500507f84104f0a543b026585d05f9": {
+    "id": "248575",
+    "nome": "After the \"Full House\" Mission, Chapter 3 [VIctory]",
+    "dependencias": "Camada de compatibilidade Xbox VIctory no Windows (versão não informada)",
+    "conflitos": "Substitui arquivos de save existentes — a ficha pede backup e confirmação de substituição. Nenhum conflito com mods declarado.",
+    "destinos": "C:\\Users\\YourUsername\\AppData\\Local\\victory\\data\\7952987A\\saves",
+    "triagem": "save_midia",
+    "arquivos": "arquivos de save extraídos do arquivo (não nomeados na ficha); arquivo original do save a ser substituído (backup recomendado)"
+  },
+  "9599d33972cba42dd2d09305bf73b8c4bff644b59880e3a0394c8b8f97207245": {
+    "id": "248683",
+    "nome": "100% completion save for PS5 (all three versions)",
+    "dependencias": "GarlicTransfer (enviar o save ao PS5 pelo Data Transfer); conta gratuita no GarlicSaves (Resign, para a sua conta PSN); Reregion no GarlicSaves (converter o save de PPSA38500 para outro código, se o seu não carregar); Save Garage (opcional, para editar dinheiro, munição ou estatísticas).",
+    "conflitos": "Substituir o save existente exige apagar o save do console primeiro. Conflito de versão: se o save não carregar na sua edição, a ficha recomenda pegar o arquivo PPSA38500 e converter com Reregion.",
+    "destinos": "Pasta de save do GTA 6 no PS5, enviado pelo Data Transfer do GarlicTransfer (o save na pasta não vai direto para o console). Instalar do PC: usa-se o GarlicSaves para resign/criptografar o save para a sua conta PSN",
+    "triagem": "save_midia",
+    "arquivos": "arquivos por código de edição: PPSA01547 — International; PPSA38500 — Austrália e Nova Zelândia; PPSA29660 — Japão. Pastas prefixadas com 'sdimg_' dentro do arquivo compactado: NÃO renomear (sem o prefixo o console apaga o save como corrompido). Save já descriptografado e pronto para resign."
+  },
+  "22617ff8dcdd094deee02f1bf85f878d7b9059c3c4c0e9b9190b93ba5b3defff": {
+    "id": "249340",
+    "nome": "Cheat Engine Table (+30) [Xbox, VIctory]",
+    "dependencias": "Cheat Engine (versão não informada); camada de compatibilidade Xbox VIctory no Windows (citada no título)",
+    "conflitos": "nenhum conflito declarado",
+    "destinos": "não informado na ficha (tabela de Cheat Engine; normalmente aberta pelo Cheat Engine, sem pasta de instalação citada)",
+    "triagem": "ferramenta",
+    "arquivos": "arquivo .CT da tabela de Cheat Engine para o jogo (nome não informado); jogo GTA VI sob a camada VIctory em execução"
+  },
+  "7f1ae54a586f8324304d24a195ed4d59a3dd34ca6b093327f8c35a24115669d9": {
+    "id": "249342",
+    "nome": "Lucia and Jason Unlocked [1.0.2.1 / Xbox, VIctory]",
+    "dependencias": "Camada de compatibilidade Xbox VIctory e seus forks, incluindo VIctory-NVIDIA (trustno1-coder); versão do jogo 1.0.2.1",
+    "conflitos": "Pode sobrescrever saves existentes ao copiar a pasta victory.",
+    "destinos": "Win + R, digitar %localappdata% e Enter; copiar a pasta victory do arquivo compactado para o diretório aberto, substituindo os arquivos existentes. Exemplo de caminho completo: C:\\Users\\Admin\\AppData\\Local\\victory\\data\\7952987A\\saves\\0009000000000001\\00000000-0000-0000-0000-00007952987a\\SARC0002~f3a9b2e1a0576930\\v13.",
+    "triagem": "save_midia",
+    "arquivos": "pasta victory (arquivos de save 0, 1 e manifest)"
+  },
+  "33a7e373cd2cd6f1d8fc87acb38f862b58a1a0dfed93ad9e28c147103823a09c": {
+    "id": "249344",
+    "nome": "Save before Meeting Raul [Xbox, VIctory]",
+    "dependencias": "Destinado à camada de compatibilidade Xbox VIctory",
+    "conflitos": "Pode sobrescrever saves existentes ao copiar a pasta victory.",
+    "destinos": "Copiar a pasta victory do arquivo compactado para C:\\Users\\UserName\\AppData\\Local\\ (ou seja, %LOCALAPPDATA%); confirmar substituição se necessário; iniciar o jogo e carregar o save.",
+    "triagem": "save_midia",
+    "arquivos": "pasta victory"
+  },
+  "2358dfdcf4f1f4fdd9f29eb89bc705322c234f1626d9e5c7e7ecdccae84c1856": {
+    "id": "249435",
+    "nome": "34% Savegame — Jason and Lucia, 21 Weapons and $60,000",
+    "dependencias": "VIctory-NVIDIA / VIctory / Xbox Series X|S (versão do jogo 1.0.2.1)",
+    "conflitos": "Se outro save carregar automaticamente pode ser preciso mover as pastas SARC* existentes (pode sobrescrever arquivos na cópia).",
+    "destinos": "Win + R e ir a %LOCALAPPDATA%\\victory\\data\\7952987A\\saves\\0009000000000001\\00000000-0000-0000-0000-00007952987a\\ ; copiar a pasta SARC0015~f3ad35e1a05a7da0 do arquivo compactado para esse diretório, substituindo os arquivos existentes.",
+    "triagem": "save_midia",
+    "arquivos": "SARC0015~f3ad35e1a05a7da0 (pasta de save)"
+  },
+  "f61e4e554202b090166f803b61ec16727f9818e76e78c3d1decd2be584f3de20": {
+    "id": "249437",
+    "nome": "Savegame — Prologue Completed [1.0.2.1 / Xbox, VIctory]",
+    "dependencias": "Versão do jogo 1.0.2.1; camada de compatibilidade Xbox VIctory e seus forks, incluindo VIctory-NVIDIA (trustno1-coder)",
+    "conflitos": "Pode sobrescrever o save existente ao copiar a pasta victory.",
+    "destinos": "Win + R, digitar %LOCALAPPDATA% e Enter; copiar a pasta victory do arquivo compactado para o diretório aberto (confirmando substituição se necessário). Exemplo de caminho completo: C:\\Users\\Admin\\AppData\\Local\\victory\\data\\7952987A\\saves\\0009000000000001\\00000000-0000-0000-0000-00007952987a\\SARC0000~f3a9b4e1a0576c96\\v1 (arquivos de save 0, 1 e manifest).",
+    "triagem": "save_midia",
+    "arquivos": "pasta victory (save do prólogo); arquivos de save 0, 1 e manifest"
+  },
+  "e7deae24d490ecdf68ff1accf1d0523814d444995bb0e74928205b0cb0f4b54e": {
+    "id": "249341",
+    "nome": "Starter Save with $40,000 (v1.0)",
+    "dependencias": "VIctory-NVIDIA / VIctory",
+    "conflitos": "Substitui os arquivos existentes do primeiro slot; o autosave SARC0015 existente pode impedir o carregamento do primeiro slot.",
+    "destinos": "Win + R e entrar em %LOCALAPPDATA%\\victory\\data\\7952987A\\saves\\0009000000000001\\00000000-0000-0000-0000-00007952987a\\ ; copiar a pasta SARC0000~f3a9b4e1a0576c96 do arquivo compactado para esse diretório, substituindo os arquivos existentes.",
+    "triagem": "save_midia",
+    "arquivos": "SARC0000~f3a9b4e1a0576c96 (pasta de save)"
+  },
+  "06bd71c8aad1d68344fc8a30783f207b4a0a62905f125ce3ee7ddfd0bd350d70": {
+    "id": "249343",
+    "nome": "100% Completion Save — After the \"End of the Road\" Mission [VIctory]",
+    "dependencias": "Camada de compatibilidade Xbox VIctory e seus forks (Darner, VIctory-NVIDIA por trustno1-coder e outros) no Windows",
+    "conflitos": "A cópia substitui os slots existentes SARC0000 e SARC0015.",
+    "destinos": "Fechar VIctory ou Darner; abrir no arquivo compactado a pasta saves\\0009000000000001\\00000000-0000-0000-0000-00007952987a\\ e copiar as duas pastas SARC para %LOCALAPPDATA%\\victory\\data\\7952987A\\saves\\; confirmar a substituição dos slots SARC0000 e SARC0015 se necessário; iniciar VIctory e carregar o save 'End of the Road'.",
+    "triagem": "save_midia",
+    "arquivos": "duas pastas SARC (slots SARC0000 e SARC0015); instruções de instalação incluídas no arquivo compactado"
+  },
+  "d3f1a97396b5d84e9139396ac5e040cbcb78dcd6238cea4e6dda842fedacad8c": {
+    "id": "249436",
+    "nome": "62% Savegame — Before Boobie's Mission [1.0.2.1 / Xbox, VIctory]",
+    "dependencias": "Versão do jogo 1.0.2.1; camada de compatibilidade Xbox VIctory e seus forks, incluindo VIctory-NVIDIA (Darner) (trustno1-coder)",
+    "conflitos": "Pode sobrescrever saves existentes ao copiar a pasta victory/darner.",
+    "destinos": "Win + R, digitar %LOCALAPPDATA% e Enter; copiar a pasta victory ou darner do arquivo compactado para o diretório aberto (confirmando substituição se necessário). Exemplo de caminho: C:\\Users\\Admin\\AppData\\Local\\victory\\data\\7952987A\\saves\\0009000000000001\\00000000-0000-0000-0000-00007952987a\\SARC0004~f3a9b8e1a0577362\\v40.",
+    "triagem": "save_midia",
+    "arquivos": "pasta victory ou darner; arquivos de save 0, 1 e manifest"
+  },
+  "9169e6c7f77e6e51c5f08272bab30486214b8da7685e0159fa5b124ed4306d8c": {
+    "id": "249466",
+    "nome": "SixNG — model, texture and audio extractor for RPF9",
+    "dependencias": "Instalação do GTA 6 (build Xbox Series, RPF9) do próprio usuário.",
+    "conflitos": "Nenhum declarado (aplica-se a mencionar Não tem integração com o jogo).",
+    "destinos": "Não é mod: extrair em qualquer pasta e rodar sixng-gui.exe; pede a pasta do jogo (com os .rpf) na primeira execução.",
+    "triagem": "ferramenta",
+    "arquivos": "sixng-gui.exe, sixng.exe, README; saída para a pasta de trabalho (work ao lado do exe por padrão)."
+  },
+  "fd612be2dadc7f7fbe5216814d8e3e6ff9cb19a935bef525a4d8b87a4cdfc055": {
+    "id": "249532",
+    "nome": "ViceMon — FPS overlay and performance benchmarking",
+    "dependencias": "Windows x64 e jogos DirectX 12; um ASI loader (Ultimate ASI Loader x64) ou VISE. Observação: a ficha diz que a 1.1.0 escrevia ao lado do .asi e que a 1.2.0+ grava em %LOCALAPPDATA%\\ViceSuite\\ViceMon\\.",
+    "conflitos": "Não usar em jogos online com anti-cheat. Antivírus pode marcar plugins ASI por hookarem funções do jogo.",
+    "destinos": "Com ASI loader: Ultimate ASI Loader (x64) na pasta raiz do jogo como dinput8.dll, winmm.dll ou version.dll; ViceMon.asi na raiz, plugins ou scripts. Com VISE: instalar VISE e colocar ViceMon.asi em plugins. Configurações e capturas em %LOCALAPPDATA%\\ViceSuite\\ViceMon\\.",
+    "triagem": "ferramenta",
+    "arquivos": "ViceMon.asi; ViceMon.ini; %LOCALAPPDATA%\\ViceSuite\\ViceMon\\ (capturas CSV/JSON, logs)"
+  },
+  "e72cc31f19724b7e1f43f0e3201ebe12dd67ac8bf76e2506fad9394593346504": {
+    "id": "249708",
+    "nome": "VeroXVI — Multifunctional Mod Menu for GTA 6",
+    "dependencias": "GTA VI (PC); injetor de DLL; executável de jogo compatível; testado no VIctory NVIDIA.",
+    "conflitos": "não informado",
+    "destinos": "Não informado — injetar no processo do jogo com um injetor de DLL (a ficha não cita pasta).",
+    "triagem": "manual",
+    "arquivos": "VeroxVI.dll"
+  },
+  "498ee7ba295fccd71c3c56d6754b79a8373c119910e4c0a8e7417b403d559b74": {
+    "id": "249729",
+    "nome": "Mandy's face for Lucia, trunk outfits anywhere and graphics unlock (PS5)",
+    "dependencias": "PS5 com jailbreak; GTA 6 build PPSA38500 versão 01.002.001 (variante PS5).",
+    "conflitos": "gfx-unlock: incompatível apenas com o Gyro aim do VI-Patch (manter Gyro aim=0, padrão desligado). mandy-face-only: desativar antes trocas de personagem completas (como Mandy replaces Lucia ou Vicky replaces Lucia). gfx-unlock 1.0.1: deixou de colidir com os cheats do PS5Upload (Infinite Fuel, Passenger Nitrous, Aggressive Autodrive).",
+    "destinos": "PS5 com jailbreak: enviar o .elf desejado ao payload loader (elfldr) na porta 9021 ou lançar pelo Payload Manager. Configurações: /data/mandy-face/config.txt, /data/anywhere-outfit/config.txt, /data/gfx-unlock/config.txt (incluído).",
+    "triagem": "console",
+    "arquivos": "mandy-face-only.elf; anywhere-outfit.elf (3.0.0); gfx-unlock.elf (1.0.1); /data/mandy-face/config.txt; /data/anywhere-outfit/config.txt; /data/gfx-unlock/config.txt"
+  },
+  "f733eb4e788c586f7888f0d5462fab0e1d885b48477751fc4e74e88afc44f01f": {
+    "id": "249767",
+    "nome": "ViceTuner — FPS unlocker, frame generation, ReShade and FOV [PS5]",
+    "dependencias": "PS5 ou PS5 Pro com jailbreak; GTA 6 (PPSA01547, PPSA29660, PPSA38500) versão 01.002.001 ou 01.002.002.",
+    "conflitos": "Compatível com VI-Patch e CheatRunner; com VI-Patch, desligar os recursos duplicados (FPS e resolução, 120 Hz, clima, FOV) em um dos dois. Não sobrescreve mais os patches do VI-Patch e do ps-patch-system (sky_fix, lod_lock, quality_lock) com os próprios toggles desligados.",
+    "destinos": "PS5 (payload); configuração e log no console: /data/vicetuner/config.txt e /data/vicetuner/vicetuner.log; interface web em http://:6160.",
+    "triagem": "console",
+    "arquivos": "ViceTuner_v2.4.0.elf; /data/vicetuner/config.txt; /data/vicetuner/vicetuner.log"
+  },
+  "a162a02b01e5c45f5705d22ba22b669cd49f3fcb1f92f55181bc1694dac915b1": {
+    "id": "249746",
+    "nome": "Cheat Engine Table +15 v2.1 by neoru-droid",
+    "dependencias": "Cheat Engine (ferramenta externa); runners suportados: LarpCity v1.2.x/v1.3.x, LarpCity Neo, Clancy v1.6.x, Darner, VIctory (anexar ao processo larp.exe, clancy.exe, darner.exe ou victory.exe).",
+    "conflitos": "Importante: ativar scripts individualmente; não selecionar todas as funções de uma vez com Ctrl+A. Alguns recursos podem não funcionar corretamente dependendo do build do jogo.",
+    "destinos": "Não informado (a ficha só diz para descompactar o arquivo; a tabela .CT é aberta no Cheat Engine).",
+    "triagem": "ferramenta",
+    "arquivos": "GTA6_VIctory_RU_v2.1.CT (arquivo de tabela .CT)"
+  },
+  "4b71d194b7973b6dc12dd8572db6ef800d83b6cfcf10b1a57cbe3c394a04044f": {
+    "id": "249775",
+    "nome": "FruityMusic — your Jellyfin, Plex and USB music on the radio [PS5]",
+    "dependencias": "FruitBasket (instalar o mais recente e manter atualizado; 0.3.3 para a 0.4.1, 0.3.2 para entrar sozinho no rádio, 0.2.9 para melhor convivência); GTA 6 PS5 com jailbreak.",
+    "conflitos": "Não declarados; 0.2.5 'convive melhor com outros mods que mudam a mesma parte do jogo que o rádio'.",
+    "destinos": "PS5 (jailbroken). App instalado via Get Apps no FruitBasket (ou install-fruitymusic.elf enviado à porta 9021). Arquivos de música em /data/fruitymusic/music/ ou numa pasta music/ em pendrive USB.",
+    "triagem": "console",
+    "arquivos": "install-fruitymusic.elf (arquivo do mod/instalador); estações de rádio e app do celular juntos num instalador (0.2.2); arquivos de música próprios."
+  },
+  "c67114a0cb83a4ecdb1eafeda349879559c4e4cc15d57660b77eb0e6478e7f8d": {
+    "id": "249774",
+    "nome": "FruitBasket — an app store for the iFruit phone [PS5]",
+    "dependencias": "GTA 6 01.002.001 (PS5); ELF loader que envie o arquivo à porta 9021; apps compatíveis: FruityMusic e PedSwitcher atualizados (versões antigas não iniciam com o FruitBasket novo).",
+    "conflitos": "Não declarados; 0.2.6 'funciona ao lado do LeonidaLoader'; 0.2.5 corrige conflitos com payloads que patcham o jogo no boot (como unlocks de FPS).",
+    "destinos": "PS5 com jailbreak; enviar o .elf ao console antes de iniciar o jogo. Lista de repositórios próprios em /data/fruitbasket/sources.txt (uma URL por linha).",
+    "triagem": "console",
+    "arquivos": "FruitBasket.elf"
+  },
+  "1eb03349d5b983307606db85cf3b4c380d494dd8c5934dc89ded2e5cf6cef762": {
+    "id": "249873",
+    "nome": "37% Save Game with $46,000",
+    "dependencias": "Nenhuma informada.",
+    "conflitos": "Nenhum informado.",
+    "destinos": "Larp: Larp\\data\\7952987A\\saves; Vodka: C:\\Users\\UserName\\AppData\\Roaming\\app.skuza.vodka\\data\\7952987A\\saves.",
+    "triagem": "save_midia",
+    "arquivos": "pasta 0009000000000001."
+  },
+  "ad94245e0150b55d11d02cbba2c6203fd6ed683f17671ec23999181bf5344bf7": {
+    "id": "249909",
+    "nome": "Web Menu",
+    "dependencias": "GTA VI PS5 PPSA38500 01.002.001 (outras versões bloqueiam tudo); PS5 com jailbreak e ELF loader (9021); ps5debug-NG carregado antes (não incluído); celular com navegador.",
+    "conflitos": "Qualquer um na rede pode abrir a página; não encaminhar a porta para a internet.",
+    "destinos": "PS5: enviar gta6-web-menu-0.3.1.elf ao ELF loader (porta 9021); abrir http://:8744 no celular na mesma rede.",
+    "triagem": "console",
+    "arquivos": "gta6-web-menu-0.3.1.elf."
+  },
+  "2e184a9f46f8da05c3057f86c4a80d6d356afcd6787dc173d4368f79cbacb6b1": {
+    "id": "249904",
+    "nome": "ModestDresser",
+    "dependencias": "PS5 com jailbreak e Payload Manager (testado FW 13.00), ps5debug-NG ativo (porta 744), GTA 6 01.002.001 (PPSA38500).",
+    "conflitos": "Nenhum declarado; pausa durante loading, fades e trocas de personagem.",
+    "destinos": "Pasta do Payload Manager na PS5, ex.: /data/pldmgr/payloads/local/modestdresser/.",
+    "triagem": "console",
+    "arquivos": "ModestDresser.elf, meta.json."
+  },
+  "26133564f32d83163a66216ccfa2615b6fc5be58c5f13fa6bbc78441c5163fc7": {
+    "id": "249925",
+    "nome": "Mission Replay",
+    "dependencias": "PS5 com jailbreak e ps5-payload-sdk ELF (ex.: Payload Manager); GTA 6 PPSA38500 01.002.001 (outras versões recusadas).",
+    "conflitos": "Rejogar missão pode quebrar progressão da história; usar Restore antes de salvar; após Uninstall reiniciar o jogo antes de reenviar; só single player.",
+    "destinos": "PS5: enviar mission-replay.elf via Payload Manager; log em /data/mission-replay/mission-replay.log.",
+    "triagem": "console",
+    "arquivos": "mission-replay.elf."
+  },
+  "07124e143507fdc11a6480fe8668c6e3184966b1d82acb5bca2d4d755c779b19": {
+    "id": "249926",
+    "nome": "gta6-mnk-mod",
+    "dependencias": "PS5 jailbreak com Payload Manager; chiaki-ng; PC Linux com Python; GTA 6 PPSA38500 01.002.001.",
+    "conflitos": "Conflita com CheatRunner; se VI-Patch ou fix do HSgod estiverem ativos, o mod pula o próprio fix de fechamento.",
+    "destinos": "PS5: enviar ps5repl.elf via Payload Manager (porta 8084) e executar; PC Linux: rodar mouse-pad/mouse-pad.py (mouse-pad.py no arquivo).",
+    "triagem": "console",
+    "arquivos": "ps5repl.elf, mouse-pad/mouse-pad.py."
+  },
+  "4fb86ab0acc12c6b99fb3fa876d611e8474b6acc555ec1e304b3df341d57c636": {
+    "id": "250089",
+    "nome": "Fight Club",
+    "dependencias": "ViceHook; runner compativel com VISE (build PC do jogo, sem versao especificada)",
+    "conflitos": "Nao informado na ficha (existe o Fight Club VI, id 250131, de outro autor, que tambem adiciona clubes de luta; a ficha nao fala dele)",
+    "destinos": "pasta de Mods do GTA 6 (texto original: 'GTA 6 Mods folder')",
+    "triagem": "importavel",
+    "arquivos": "FightClub.asi"
+  },
+  "85d2e2362b9838eadabbfa0c38530f2e7b7d0cc7b032b6e8869d0bb6294bc716": {
+    "id": "250010",
+    "nome": "HUD Meters",
+    "dependencias": "ViceHook 0.9.0+ (se usa ViceMenu, já tem) ou VISE 0.5.0; game build 1.0.2.1; modo história apenas; testado com Vodka (LarpCity/VISE com pouco teste).",
+    "conflitos": "Kerosene e VISE Menu também alteram essas pontuações — usar o lock de um só mod.",
+    "destinos": "Pasta mods: copiar HudMeters.asi e a pasta HudMeters; Vodka: %LOCALAPPDATA%\\Vodka\\mods; LarpCity: pasta mods com ViceHook.dll; settings em mods\\HudMeters\\HudMeters.ini; backups em mods\\HudMeters\\backups. Sem ViceHook: com VISE 0.5.0 (ViceHook.dll do download do VISE ao lado de vise_core.dll e enable_overlay = true no vise.ini) colocar em plugins do runner.",
+    "triagem": "importavel",
+    "arquivos": "HudMeters.asi, pasta HudMeters (HudMeters.ini, backups/, from.txt)."
+  },
+  "8eb959ee3544655bbcd91819daa925a5c8c6e68787afaaeb9b9c14e100d50321": {
+    "id": "250158",
+    "nome": "ViceJobs",
+    "dependencias": "ViceMenu para ajustar distancias e pagamentos de cada profissao",
+    "conflitos": "Nao informado",
+    "destinos": "nao informado",
+    "triagem": "sem_instrucoes",
+    "arquivos": "nao informado"
+  },
+  "af812604efa8d9b587f390d766cbc958b073e0e30bcb94db3b09686e5951bffc": {
+    "id": "250190",
+    "nome": "46% Save Game — Chapter 3, $124,958 (Xbox)",
+    "dependencias": "variante Xbox do jogo (informada no titulo); launcher Larp ou Vodka",
+    "conflitos": "Nao informado",
+    "destinos": "Larp: Larp\\data\\7952987A\\saves ; Vodka: C:\\Users\\UserName\\AppData\\Roaming\\app.skuza.vodka\\data\\7952987A\\saves",
+    "triagem": "save_midia",
+    "arquivos": "pasta 0009000000000001 (extraida do arquivo do save)"
+  },
+  "559b0a2316ecc19145595070de2d438bdd4526442c6b79e4cad59d9a45ac56de": {
+    "id": "250171",
+    "nome": "Rampages",
+    "dependencias": "ViceHook instalado separadamente (testado em VODKA com build 1.0.2.1 e ViceHook 0.6.1; outros builds e launchers nao verificados)",
+    "conflitos": "Nao informado",
+    "destinos": "a mesma pasta mods onde esta ViceHook.dll",
+    "triagem": "importavel",
+    "arquivos": "Rampages.asi; Rampages-Gold.wav; Rampages.dat (progresso, fica na pasta mods); Rampages.ini (incluido, opcional)"
+  },
+  "c10ac80f7cbd93b50c6cb9d7ac7a9b8b0007f0660198d684f43a25cfdb208545": {
+    "id": "250228",
+    "nome": "FruitBowl (com iFruit Companion)",
+    "dependencias": "VISE (pelo launcher ou extraindo um release do VISE na pasta do VODKA); build Xbox 1.0.2.1; SumoNoir Achievements e GTA-VI-Spotify-Radio opcionais, nao inclusos (baixar separadamente); passo 2 do instalador (patch-vodka-phone.ps1) modifica o codigo-fonte do VODKA e recompila o vodka.exe no PC",
+    "conflitos": "Nao informado (ocupa o slot 12 da home e pode fixar ate 2 apps nos slots 13-14, deixando outros slots livres); nao listado como incompativel com o iFruit Store",
+    "destinos": "pasta mods do VODKA (pasta unica mods\\FruitBowl); o instalador coloca ifruit-companion.asi em plugins e fruitbowl.luau mais os 9 icones em scripts",
+    "triagem": "ferramenta",
+    "arquivos": "pasta mods\\FruitBowl; install-fruitbowl.ps1; patch-vodka-phone.ps1; ifruit-companion.asi; fruitbowl.luau; 9 icones"
+  },
+  "ca569c679c77f5002896ae16a0dfd9e66a42f8e0f6866df79c3ac27e41d73ab0": {
+    "id": "249530",
+    "nome": "Modmee Character Editor — appearance, body and wardrobe editor",
+    "dependencias": "GTA 6 versão 1.0.2.1 e VISE instalada (testado com VISE 0.3.0 e 0.3.1; VISE 0.6.2 opcional incluído para atualizar instalações mais antigas — a 0.3.1 roda o editor básico mas não tem hooks para personagens importados); Windows x64; build 0.38.5 reconhece layouts de Vodka 0.7.7; testado em CNF-Larp 1.2.0, LarpCity 1.3.0/1.3.1 e Vodka 0.6.3.",
+    "conflitos": "Built-in de outros mods sobre hooks de roupa/aparência (não declarados em termos gerais); roupa em camadas com a VISE pode reduzir FPS e dar clipping; trocar entre tipos de corpo exige a opção experimental copy_any_sex=1 em modmee.ini.",
+    "destinos": "Instalador: extrair o ZIP inteiro e rodar Install Modmee.exe, que acha pastas da VISE (inclui bin\\vise do LMB) e tem Undo last install (rollback; cópias manuais não têm backup). A VISE abre com F4. Config: plugins\\modmee.ini, plugins\\modmee_language.tsv (tradução), plugins\\modmee_favorites.txt; roupas salvas em modmee_saved; personagens em Documents\\Modmee\\Characters; logs em modmee.log e vise.log.",
+    "triagem": "importavel",
+    "arquivos": "Install Modmee.exe; plugins\\modmee.asi; plugins\\modmee_core\\modmee_core.dll; plugins\\modmee.ini; plugins\\modmee_people.txt; plugins\\modmee_language.tsv; plugins\\modmee_favorites.txt; modmee_saved\\; modmee_saved\\removed\\; Documents\\Modmee\\Characters; START HERE.txt"
+  },
+  "54f7540f5237d66d6f1a9a837615318a3fec82f05166bd453edc565e6dd7dd32": {
+    "id": "249460",
+    "nome": "VI-Patch — 60 FPS, Weather Fix, First Person, Mandy Instead of Lucia [PS5]",
+    "dependencias": "PS5 com jailbreak; PS Patch System (illusionyy) para a variante XML; payload loader para a variante ELF",
+    "conflitos": "Não usar o XML e o payload ao mesmo tempo ('use either the XML or the payload, not both').",
+    "destinos": "XML (arquivo compactado 'XML'): copiar PPSA38500.xml da pasta da versão do jogo para /data/user/patches/xml_prospero/ (com o PS Patch System rodando). Payload (arquivo compactado 'Payload'): enviar vi-patch.elf pelo payload loader antes de iniciar o jogo; ativar os patches em /data/vi-patch/vipatch.txt (1 = on, 0 = off) e enviar o payload novamente. Rádio personalizada lê de /data/vi-patch/radio/ ou de um pendrive USB.",
+    "triagem": "console",
+    "arquivos": "PPSA38500.xml; vi-patch.elf; /data/vi-patch/vipatch.txt; /data/vi-patch/radio/ (MP3, FLAC, OGG, WAV)"
+  },
+  "92408aa14f8452c8789dd8e68bf23be42ef024140f9200442824bd0a527c12a5": {
+    "id": "249606",
+    "nome": "Riptide — mod menu: builder mode, Hulk, live-preview spawner, 1,400 teleports",
+    "dependencias": "Build Xbox Series 1.0.2.1 no PC; Kerosene (ACDevkit) e ViceHook (plugin ViceHook); roda sob VODKA, LARP e darner; conhece vodka-rdna, larp-more-better e SHADDER pelo nome (1.14.0).",
+    "conflitos": "Nenhum declarado; sob VODKA, teclas que colidem com F5–F10 do próprio VODKA mudam sozinhas (1.6); o ViceHook do arquivo substitui o antigo.",
+    "destinos": "VODKA (primeiro arquivo): copiar tudo da pasta mods do arquivo (ViceHook.dll, Riptide.asi e a pasta Riptide) para %LOCALAPPDATA%\\VODKA\\mods (criar mods se não existir) e iniciar pelo VODKA. LARP: copiar as pastas bin e mods para a pasta do LARP (a que tem series-x.cmd e options.ini) → LARP\\bin\\ViceHook.dll, LARP\\mods\\Riptide.asi e LARP\\mods\\Riptide\\. darner: terceiro arquivo, copiar a pasta mods para %LOCALAPPDATA%\\darner\\mods.",
+    "triagem": "importavel",
+    "arquivos": "ViceHook.dll (use o do arquivo; builds antigos não acham o jogo sob VODKA); Riptide.asi; pasta Riptide (Riptide\\scenes, Riptide\\backup; settings); ViceHook.log"
+  },
+  "74f1a3783aafc793e0336ca3a5204f78aa175112edbb2599b072cd0a7ded0534": {
+    "id": "249670",
+    "nome": "Expanded Wardrobe, Clothing Removal and Unlocked Shower Camera (18+)",
+    "dependencias": "Suporta Larp (CNF) e Darner; progresso de jogo modificado guardado separado dos saves originais.",
+    "conflitos": "Conteúdo 18+. Pode haver bugs (aviso do autor).",
+    "destinos": "Extrair o arquivo em uma pasta permanente dedicada; o progresso modificado fica guardado na pasta WardrobeSuite-Data. Instalação Larp (CNF): Setup-Larp.cmd seleciona bin\\larp.exe; iniciar com series-s.cmd ou series-x.cmd. Instalação Darner: Setup.cmd seleciona darner.exe; iniciar com Start.cmd da pasta do mod.",
+    "triagem": "importavel",
+    "arquivos": "Setup-Larp.cmd; series-s.cmd; series-x.cmd; Switch-Pack-Larp.cmd; Setup.cmd; Start.cmd; Switch-Pack.cmd; pasta WardrobeSuite-Data"
+  },
+  "30490ad961664f7f064fbc9f8b55b9b3dea4340ade30b1849d71e879fe5ac90a": {
+    "id": "249741",
+    "nome": "WorldSmith — mod menu and trainer (F8) [Xbox, Darner / VIctory / larp]",
+    "dependencias": "Build Xbox; funciona com Darner, VIctory e forks (VIctory-NVIDIA, ReVictory), larp, LarpCity, CNF Larp, GIMZZY larp, VODKA e bandaid. Darner 2026.12.08 ou mais novo precisa ser iniciado uma vez antes de instalar.",
+    "conflitos": "não informado",
+    "destinos": "Pasta de mods do launcher: worldsmith.dll em %LOCALAPPDATA%\\darner\\mods, %LOCALAPPDATA%\\victory\\mods ou %LOCALAPPDATA%\\larp\\mods (ou mods / DLL_Loader\\dlls, e em último caso um winmm.dll ao lado de larp.exe); configurações em %LOCALAPPDATA%\\worldsmith.",
+    "triagem": "importavel",
+    "arquivos": "worldsmith.dll; Install.cmd; Uninstall.cmd; winmm.dll (cópia renomeada usada quando não há pasta mods/DLL_Loader); pasta worldsmith do zip"
+  },
+  "701d5a9599c62606f0d2aa4eed1fd901e79714ccc8085ce09b1d7232ac16a2aa": {
+    "id": "249742",
+    "nome": "Palmline — mod menu with tabs and presets [Xbox, larp]",
+    "dependencias": "Build Xbox com larp; testado pelo autor em larp 1.1.6 e 1.2.3 e em VODKA 0.5.5; LarpCity deve funcionar do mesmo jeito; baseado em WorldSmith (worldsmith).",
+    "conflitos": "não informado",
+    "destinos": "Pasta de mods do launcher: copiar palmline.dll para a pasta de mods do launcher (no VODKA, a pasta mods ao lado de vodka.exe) e palmline\\palmline_core.dll para mods\\palmline\\. Listas opcionais em %LOCALAPPDATA%\\palmline.",
+    "triagem": "importavel",
+    "arquivos": "palmline.dll; palmline\\palmline_core.dll; Install.cmd; Uninstall.cmd; cnf-larp-inject.cmd (para builds sem pasta mods, como CNF Larp); veiculos.txt opcional em %LOCALAPPDATA%\\palmline"
+  },
+  "0173c4ff5eb97575c7dacfe6d724bc83b9d894deaad83c9201922e0024cd35a4": {
+    "id": "249872",
+    "nome": "Lucia's Bigger Breasts",
+    "dependencias": "Nenhuma informada.",
+    "conflitos": "Substitui o Bink2Scarlett.dll original.",
+    "destinos": "Pasta que contém game_scarlett_master.exe (raiz da engine); extrair o arquivo e confirmar substituição.",
+    "triagem": "importavel",
+    "arquivos": "Bink2Scarlett.dll (substituído; fazer backup do original)."
+  },
+  "07e2fd5d6311bbe257597f1b23e25d0de0614b49ca07aca48c93ea5f638cde64": {
+    "id": "249916",
+    "nome": "GTA 6 Save Forge",
+    "dependencias": "Save Garage instalado e aberto uma vez (versão 1.64.0 necessária para opções 0.10.0); Windows; app Xbox no PC para sign-in na primeira vez.",
+    "conflitos": "Nenhum declarado; parte experimental (Jason outfits, mmChar \"glitch\").",
+    "destinos": "Pasta descompactada; executar START-HERE.bat (menu) ou JSON para agente; usa Installation do Save Garage (que traz seu Python).",
+    "triagem": "ferramenta",
+    "arquivos": "START-HERE.bat, Install.ps1, docs, catálogo do Save Garage."
+  },
+  "49b93d94e1804ee1e86cd73660f2fd263802bf6b458c5ac6f81e9c01e49def59": {
+    "id": "249947",
+    "nome": "DeadVice",
+    "dependencias": "Windows x64; jogo build 1794606036 (Xbox 1.0.2.1); carga é versão modificada do ScriptHook VI incluída no arquivo; testado em VODKA.",
+    "conflitos": "Se outro mod já usa xinput1_4.dll ou shvi_core.dll, verificar compatibilidade antes de substituir; em estágio inicial e com problemas de estabilidade; loader não assinado pode disparar antivírus.",
+    "destinos": "Pasta do runner (onde fica vodka.exe, larp.exe etc., NÃO a pasta dos arquivos do jogo): arrastar xinput1_4.dll e a pasta shvi inteira; settings em shvi/plugins/DeadVice.ini.",
+    "triagem": "importavel",
+    "arquivos": "xinput1_4.dll, pasta shvi/ (shvi_core.dll, shvi/plugins/DeadVice.ini)."
+  },
+  "202173540e55a12b2ca37796bcd8a787f7b4605da45ca418a8c06e45de12490e": {
+    "id": "249950",
+    "nome": "Mandy Love",
+    "dependencias": "Só Xbox build 1.0.2.1; testado pelo autor em LarpCity v1.2.4 (NVIDIA); base Protagonist Swap alpha 2.0.",
+    "conflitos": "Não usar com Protagonist Swap completo, The Vicky Mod ou Menyoo Wear Appearance Mode (mudam as mesmas coisas).",
+    "destinos": "Instalação: arrastar a pasta do runner (com exe ou bin) sobre Install.cmd — escolhe VISE, depois larp.exe, depois darner.exe. Manual: VISE mod\\mandy-love.asi em plugins ao lado de vise_core.dll; larp mod\\winmm.dll ao lado de larp.exe (em bin no CNF/LarpCity); Darner mod\\mandy-love.asi em %LOCALAPPDATA%\\darner\\mods renomeado para mandy-love.dll.",
+    "triagem": "importavel",
+    "arquivos": "Install.cmd, mod\\mandy-love.asi, mod\\winmm.dll, protagonist-swap.ini (criado no primeiro boot ao lado do arquivo do mod)."
+  },
+  "fdb98afbc18ec562a81cf09466cb4ca4846044a5df99141363678023f52ea157": {
+    "id": "249951",
+    "nome": "Vicky Love",
+    "dependencias": "Só Xbox build 1.0.2.1; testado pelo autor em LarpCity v1.2.4 (NVIDIA); base Protagonist Swap alpha 2.0.",
+    "conflitos": "Não usar com Protagonist Swap completo, The Vicky Mod ou Menyoo Wear Appearance Mode.",
+    "destinos": "Instalação: arrastar a pasta do runner (com exe ou bin) sobre Install.cmd — escolhe VISE, depois larp.exe, depois darner.exe. Manual: VISE mod\\vicky-love.asi em plugins ao lado de vise_core.dll; larp mod\\winmm.dll ao lado de larp.exe (em bin no CNF/LarpCity); Darner mod\\vicky-love.asi em %LOCALAPPDATA%\\darner\\mods renomeado para vicky-love.dll.",
+    "triagem": "importavel",
+    "arquivos": "Install.cmd, mod\\vicky-love.asi, mod\\winmm.dll, protagonist-swap.ini (criado no primeiro boot ao lado do arquivo do mod)."
+  },
+  "6279cb5d63e49197623cc96a3dd1edbb1ec5672d4d76c7ef7a32b026d7db1ebb": {
+    "id": "250007",
+    "nome": "DEXTER",
+    "dependencias": "GTA VI Xbox build 1.0.2.1 sob LARP (ou VIctory/darner); Windows; app DEXTER no celular requer VISE (regra phone_app).",
+    "conflitos": "Só build 1.0.2.1 (outros não fazem hook); conta testemunhas pode superestimar perto da água; polícia do jogo pode adicionar estrelas fora das regras.",
+    "destinos": "Pasta mods do jogo: copiar dexter.dll da pasta dexter\\mods; settings em mods\\dexter.ini e log em mods\\dexter.log; histórico em mods\\dexter_history.txt.",
+    "triagem": "importavel",
+    "arquivos": "dexter.dll, dexter\\mods, mods\\dexter.ini, mods\\dexter.log, mods\\dexter_history.txt."
+  },
+  "231da373a74097dace19c930431835585f636ae309cc91252d877e19aa168e6b": {
+    "id": "250009",
+    "nome": "Heavy Weight",
+    "dependencias": "Kerosene 0.10.0 ou mais novo com seu ViceHook; game build 1.0.2.1; feito/testado em Vodka (larp e forks, VIctory, darner não testados).",
+    "conflitos": "Não usar junto com Wardrobe > Body Shape do Kerosene para Jason e Lucia (moldam o mesmo corpo).",
+    "destinos": "Copiar a pasta mods do arquivo sobre a pasta que contém Kerosene.asi; settings em mods\\Kerosene\\addons\\heavy-weight; garments.ini substituído; lucia_fat_max.ini e jason_fat_max.ini antigos.",
+    "triagem": "importavel",
+    "arquivos": "pasta mods/, HeavyWeight.asi, mods\\Kerosene\\addons\\heavy-weight, garments.ini."
+  },
+  "a43727ef46d62db361f11ac9d2315d4473277a8bdd0bdd745e23aa83fc59efe2": {
+    "id": "248487",
+    "nome": "RPF9 Explorer v1.4",
+    "dependencias": "nenhuma dependência de modloader; versão 1.4 baixada das releases do GitHub (https://github.com/breadbbbb/rpf9-explorer/releases)",
+    "conflitos": "nenhum declarado",
+    "destinos": "pasta própria, fora da pasta do jogo: descompactar o ZIP da build em qualquer lugar e executar a aplicação desktop rpf9-explorer a partir daí",
+    "triagem": "ferramenta",
+    "arquivos": "aplicação desktop rpf9-explorer (executável da build); pastas 'Tools' e 'Licenses' colocadas ao lado da aplicação; fontes .rpf e .ttpf abertas pela ferramenta; exportação em .obj"
+  },
+  "23f47ea148998c00facc5593bb44cc3819a31c8080562b70c0725e734e8d7a17": {
+    "id": "248677",
+    "nome": "Save Garage — PS5 save editor for GTA 6",
+    "dependencias": "Conta gratuita no GarlicSaves (descriptografia/re-criptografia do save para a sua conta PSN acontece nesse serviço on-line); Data Transfer do PS5; GarlicTransfer (o editor usa código do GarlicTransfer; baseado também em gta6-save-editor de CoreyLyu76). Suporta saves do VODKA no PC (desde 1.61.0). Nenhuma dependência de modloader.",
+    "conflitos": "Antes de reenviar o save, apagar o save de GTA 6 no console (o PS5 não sobrescreve um existente); desligar o sincronismo automático do PS Plus durante os testes. Em 1.61.0 o editor deixou de enviar ajustes do console ao PS5 (marcar apenas 'User data' no reenvio). Forçar roupa que só existe em NPC pode travar o save (1.64.0 passou a ignorar as peças que não cabem); muitos recursos são experimentais e não testados no console — manter backup. Trojan: o autor avisa para baixar somente das releases do GitHub ou do savegarage.dev e nunca colar comandos no PowerShell por pedido de terceiros (é malware).",
+    "destinos": "Pasta própria, fora do jogo: descompactar o arquivo em qualquer lugar e executar 'Start Save Garage.bat'; o editor abre no navegador em http://127.0.0.1:7283 (interface local, não pode ser visível como sítio externo). O save editado é baixado do PS5 e reenviado pelo Data Transfer (ao console, não à pasta do jogo no PC).",
+    "triagem": "ferramenta",
+    "arquivos": "Start Save Garage.bat (iniciador, no Windows); arquivos de save do PS5 identificados na ficha como SARC0003 e memory.dat; a original é mantida no PC e a opção 'Put the originals back' desfaz tudo; exportação de progresso para rastreadores de mapa; códigos de compartilhamento de roupa (códigos SGBODY1-... para Body sliders); códigos de partida (hash) personalizados para peças do visual; salvamento experimental de nuvem do Xbox no Windows"
+  },
+  "c140543135d9628201ab36e72415bdf2a4dd5b03e81d565f5cfa8270848d344e": {
+    "id": "248679",
+    "nome": "OpenRAGE — RPF9 archive explorer, OpenIV alternative",
+    "dependencias": "nenhuma dependência de modloader. A ficha cita recursos que dependem de outras ferramentas para GTA 5 (pasta de mods do OpenIV e pacotes .oiv, 'Lenny's Mod Loader' para RDR 2), mas só para os outros jogos",
+    "conflitos": "Para GTA 6 a edição NÃO é suportada: os arquivos RPF9 são abertos somente leitura (repetido em 0.8.0 e 0.9.0). Não é substituto direto para editar arquivos de GTA 6.",
+    "destinos": "pasta própria, fora do jogo: descompactar o arquivo em qualquer pasta e executar openrage-gui.exe; para GTA 6, apontar a pasta que contém os arquivos RPF9 (não informa se deve ser a pasta da instalação do jogo)",
+    "triagem": "ferramenta",
+    "arquivos": "openrage-gui.exe; arquivos .rpf (RPF9) de GTA 6 (inclusive aninhados); pastas mods (compatível com a pasta de mods do OpenIV) e pacotes .oiv; Favorites.xml do OpenIV (importação de favoritos); exportações citadas para GTA 5: .oiv, .oac, WAV, openFormats e DDS"
+  },
+  "1c62a0342b35187ddc1fedc6caa8102f5a010769b50d2c1cdd4762aa1bbab49c": {
+    "id": "248680",
+    "nome": "GarlicTransfer — move PS5 saves to PC and back",
+    "dependencias": "Para instalar um save de terceiros: conta gratuita no GarlicSaves (resign para a sua conta PSN) e o Save Garage para editar o próprio save. Não depende de VISE ou de outros loaders de mods.",
+    "conflitos": "Nenhum conflito com mods. Prompt e input: o upload pode sobrescrever ou apagar dados do save no console.",
+    "destinos": "pasta própria, fora do jogo (PC que sincroniza com o PS5 pela rede doméstica). No guia citado, o save de GTA 6 é enviado para o PS5 pelo Data Transfer (ao console, não ao PC)",
+    "triagem": "ferramenta",
+    "arquivos": "GarlicTransfer.Portable.0.4.30.exe (versão portátil, a indicada); o save do PS5 a enviar (filtrado pela edição PPSA01547, PPSA38500 ou PPSA29660); saves externos de PS4 incluem o .bin obrigatório; biblioteca local de saves com exportação/importação; exportação em ZIP descriptografado"
+  },
+  "f41b45932483c487488c1be98e30544b97f657601606eb482622fb478fd60c19": {
+    "id": "249338",
+    "nome": "RageForge v0.8.071226 (With Sources)",
+    "dependencias": "Nenhuma dependência de modloader declarada. A descrição cita 'modeled hair and animation clips', 'export as source files' e arquivos de modelo. Os dados antigos não são instalados no jogo.",
+    "conflitos": "Nenhum declarado. Não altera arquivos do jogo (somente memória/exportação).",
+    "destinos": "pasta própria, fora do jogo: os recursos são decodificados na memória para exibição e gravados no disco somente ao exportar. Plataforma informada: Windows x64",
+    "triagem": "ferramenta",
+    "arquivos": "Executável/instalador próprio (GUI + CLI); arquivos de jogo abertos: RPF9 e TTPF (texture repositories) de GTA 6; para GTA 5, exige-se o executável do jogo ou o magic.dat; para RDR 2, o magic.dat e uma lista de nomes gerada pelas ferramentas do próprio usuário; exportações: glTF (personagem inteiro texturizado ou uma parte por arquivo), PNG, GLB (Export Area... em World View, File > Export World Area...), WAV, AWC/Opus (áudio)"
+  },
+  "c3614486713126b67b715f33c7dd318d9757e854a34a701e08e4e6e9c63b89ca": {
+    "id": "249770",
+    "nome": "OpenVI — Game File Editor for GTA 6",
+    "dependencias": "não informado",
+    "conflitos": "não informado",
+    "destinos": "Não informado (a ficha diz que não há instruções detalhadas de instalação e manda seguir a documentação do desenvolvedor).",
+    "triagem": "ferramenta",
+    "arquivos": "não informado"
+  },
+  "5a497269d17d4b367b9cd962576b2e980f12db9caa97142ea5a4a5f51f58d984": {
+    "id": "249905",
+    "nome": "Unlocked Garage",
+    "dependencias": "PS5 com jailbreak rodando Garlic SaveMgr (projeto à parte de earthonion) e Windows 10/11 na mesma rede; saves Xbox/VIctory/Whiplash abrem como arquivo sem console.",
+    "conflitos": "Desligar o auto-sync PS Plus antes de enviar o save de volta.",
+    "destinos": "App externo no Windows; saves do PS5 via Garlic SaveMgr na rede local; formatos Xbox/VIctory/Whiplash como arquivo.",
+    "triagem": "ferramenta",
+    "arquivos": "Unlocked Garage_1.0.0_x64-setup.exe (instalador)."
+  },
+  "cc20e7c6c9f100a705ba686c2de5b994757d7dc0adcb2771648c3c09b0a43c21": {
+    "id": "249906",
+    "nome": "ViceHex",
+    "dependencias": "Navegador; PS5: conta GarlicSaves com pareamento (sem jailbreak necessário); ASAV: codec verificado separado (não incluído).",
+    "conflitos": "GTA Online não suportado.",
+    "destinos": "App externo (Win/Linux/macOS); painel em http://127.0.0.1:7283/ (offline 7284); PS5 via Data Transfer + GarlicSaves na mesma rede; VIctory importa perfil via F1 → IMPORT SAVE.",
+    "triagem": "ferramenta",
+    "arquivos": "ViceHex.exe, Start ViceHex Offline.bat, workspace (até 16 saves), backups separados."
+  },
+  "84a3668e0bf1b3b391756677c04b982a1e83594cbdc66816b30bbac6df02a73d": {
+    "id": "249923",
+    "nome": "Arabic Translation",
+    "dependencias": "Build PC com código-fonte (VODKA, LarpCity, Mandy/Leonida) e Rust (cargo) instalado; VODKA suportado desde 0.6.",
+    "conflitos": "Não modifica RPFs; tradução carregada só em runtime; rebuild necessário a cada patch do build.",
+    "destinos": "Extrair todos os arquivos para uma pasta; executar Play_Arabic.bat; escolher pasta do build (VODKA, LarpCity ou Mandy/Leonida) e a pasta do jogo (com game_scarlett_master.exe).",
+    "triagem": "manual",
+    "arquivos": "Play_Arabic.bat, tools/patch_port.ps1."
+  },
+  "fe1ea250ff785b691837e513057045b210b65e29a9427b3563756651e3cb0782": {
+    "id": "249930",
+    "nome": "Menyoo DX12",
+    "dependencias": "Builds PC do GTA 6; DirectX 12; instalação como dxgi.dll ou mod do runner; Menyoo Online é pacote à parte (opcional).",
+    "conflitos": "Conflito de dxgi.dll com OptiScaler/ReShade/outro menu; usar version.dll nesse caso. LootGoblin Tracker avisa de possível conflito com Menyoo DX12.",
+    "destinos": "Rodar Install-Menyoo.cmd (opções [1] só trainer, [2] Online Co-Op, [3] ambos + Chaos & Fun Pack) e escolher a pasta do launcher/runner; manual: dxgi.dll como MenyooDX12.dll na pasta mods do runner junto com menyooStuff. Se já houver dxgi.dll (OptiScaler, ReShade, outro menu), escolher instalação via version.dll.",
+    "triagem": "importavel",
+    "arquivos": "Install-Menyoo.cmd, Update-Menyoo.cmd, Uninstall-Menyoo.cmd, MenyooDX12.dll, menyooStuff/, menyooStuff\\menyooConfig.ini, startup_preset.ini."
+  },
+  "8c0806ccda3198482587dcd5af5e00b7a97105056d6a5d745870bbe4d8eb6616": {
+    "id": "249945",
+    "nome": "vise-skate",
+    "dependencias": "VISE 0.4.0; build Xbox 1.0.2.1 no PC via runner (larp, vodka); imagem própria do Skate 3 para Xbox 360 (Skate3.iso); controle Xbox; ~5 GB de espaço.",
+    "conflitos": "Sem controles de teclado/mouse; só testado em um PC sob vodka; outros runners não testados; recursos experimentais (boosts, gun mode, park editor).",
+    "destinos": "Setup.cmd pede a pasta do GTA VI, o ISO do Skate 3 e a pasta do VISE (com vise_core.dll e plugins\\); não especifica o destino final (escrito pelo Setup/Install).",
+    "triagem": "manual",
+    "arquivos": "Setup.cmd, vise-skate.ini, bridges.tsv (gerado no setup de colisão), runtime/, tools/skate3/."
+  },
+  "3780579751a9ff8dbc9d83dbaf6788484c653dac95839a9d0aaa34117e699239": {
+    "id": "250004",
+    "nome": "Palmshift",
+    "dependencias": "Windows x64; GTA 6 Xbox Series 1.0.2.1 em história; host larp-compatível (autor testou com DILIH 1.4.1); VISE 0.5.0 com Luau, UI Kit, vehicle helpers e world navigation; host, VISE e jogo não incluídos.",
+    "conflitos": "Nenhum declarado; compras gastam dinheiro real do jogo — primeiro teste em save separado (recomendado pelo autor).",
+    "destinos": "Script Luau para VISE 0.5.0; Install.cmd instala por padrão em Desktop/Larp — outro local com Install.cmd -Bin \"D:\\Larp\\bin\"; Restore.cmd desfaz; pasta bin/scripts/.data no backup.",
+    "triagem": "importavel",
+    "arquivos": "Install.cmd, Restore.cmd, Install.ps1, docs/upgrade.md."
+  },
+  "d4c7fd8140c99ff375942f736e37f9e7e0e2857b978378434425cf8fce93745f": {
+    "id": "250172",
+    "nome": "Voice Navigation in 14 languages",
+    "dependencias": "VISE (instalar pelo launcher VODKA: Mods > VISE); VODKA 0.7.x; build do jogo 1.0.2.1",
+    "conflitos": "Nao informado",
+    "destinos": "VODKA\\scripts\\ (pasta de scripts do VODKA)",
+    "triagem": "importavel",
+    "arquivos": "scripts\\voice-nav.luau; pastas scripts\\nav_voice\\ e scripts\\ui\\; install.ps1 (com -VodkaDir); scripts\\.data\\voice-nav.json (configuracoes)"
+  },
+  "31bd8f3e29640f2b5149e230d3c3aff87c4c65107074f075a6ac190d4080e723": {
+    "id": "250237",
+    "nome": "District Logos Always",
+    "dependencias": "Windows 10 ou 11 (64 bits); build Xbox do GTA VI (Xbox Series X|S, 1.0.2.1; os perfis Series X e Series S usam o mesmo executavel); camada de compatibilidade/launcher baseado em LARP que carrega .dll da pasta mods automaticamente",
+    "conflitos": "Se o launcher ja tiver opcao propria de logos de distrito, usar essa opcao ou o DLL; se os dois ativarem juntos, o que aplicar primeiro vence e o outro recua com seguranca; em outros builds nao testado",
+    "destinos": "pasta mods ao lado do .exe principal do launcher (criar se nao existir)",
+    "triagem": "importavel",
+    "arquivos": "district-logos.dll (renomear o .dll baixado para esse nome)"
+  },
+  "43859847ba23876e92217cb92df2d01d04502f438339f76722452205528f7a8b": {
+    "id": "250266",
+    "nome": "Radio Wheel",
+    "dependencias": "ViceHook 0.10.0 ou mais recente (a que vem no Kerosene 0.13.0 serve; com Kerosene 0.10.0+ os arquivos vao junto ao Kerosene.asi e o menu fica em Settings > Advanced > Addon Settings); build Xbox 1.0.2.1; desenvolvido e testado em VODKA 0.7.6 e 0.7.7 (nada preso ao VODKA, mas Larp, VIctory, darner e outras camadas nao foram testados); Custom Radio (GTA6 Custom Radio, kunaiss) e compativel; Kerosene ou Menyoo DX12 para o menu de ajustes",
+    "conflitos": "O plugin compara o codigo do jogo com o build 1.0.2.1 antes de alterar: em outro build a troca de estacoes fica desligada; a combinacao de controle exige ViceHook com um patch do repositorio do autor (com o ViceHook do Kerosene a combinacao de controle fica desligada; teclado e mouse funcionam); ligar/desligar radio pelo mouse por enquanto; slow motion (GameSpeed abaixo de 100) pode deixar o jogo estranho ate reiniciar (deixar em 100); em 0.10.0 os nomes de estacao/musica ficavam em branco com VISE instalado (corrigido)",
+    "destinos": "pasta mods ao lado do ViceHook.dll; mods\\RadioWheel (looks em mods\\RadioWheel\\looks; fontes .ttf em mods\\RadioWheel\\fonts; logos em RadioWheel\\logos, segundo o changelog 0.10.0); menyooStuff/plugins/RadioWheelMenu.dll (so para Menyoo); alternativa com Kerosene: arquivos junto ao Kerosene.asi",
+    "triagem": "importavel",
+    "arquivos": "RadioWheel.asi; pasta RadioWheel; RadioWheel.ini; RadioWheel.log; menyooStuff/plugins/RadioWheelMenu.dll; com Kerosene: RadioWheel.asi e RadioWheel.ini junto ao Kerosene.asi; ferramenta tools/image_logo.py (opcional); scripts opcionais tools: extract_font.py, cut_logos.py, cut_podcasts.py"
+  },
+  "c67cd24e8b29398e327a7afc4e5a9155721cdbe25912a0f4194d4de938841746": {
+    "id": "250270",
+    "nome": "Doloresgotchi",
+    "dependencias": "build Xbox Series 1.0.2.1; launcher VODKA compativel; ViceHook 0.6.1; Windows .NET Framework 4.x; app para o iFruit Store (id 250159), sendo que o arquivo traz um ifruit_store.dll modificado que substitui o host padrao",
+    "conflitos": "Steam Overlay incompativel: iniciar o VODKA direto, fora do Steam; numa mesma pasta mods manter so um iFruit Store host (sobrescreve o ifruit_store.dll padrao); Series S/X com async compute ligado = nao usar",
+    "destinos": "pasta mods do VODKA (ao lado do ViceHook.dll); pasta dolores em mods/ifruit/apps/ (dolores-save.json dentro)",
+    "triagem": "importavel",
+    "arquivos": "ifruit_store.dll (host modificado do iFruit Store, ja incluido no arquivo); DoloresClock.asi; pasta dolores; dolores-save.json (save do bicho, fora do save da historia)"
+  },
+  "96f33a166d37c76a97578a461e96e120655340bbed0f8e09d01895178e18ba66": {
+    "id": "250284",
+    "nome": "ViceGarage",
+    "dependencias": "ViceHook (sem ele o mod nao roda); build do jogo 1.0.2.1 (em outros builds o mod fica desligado)",
+    "conflitos": "Nao informado",
+    "destinos": "pasta mods do jogo (a mesma de ViceHook.dll)",
+    "triagem": "importavel",
+    "arquivos": "ViceGarage.asi"
+  },
+  "672e8420a00fadb3a21d8271e29838854fe035a8a5800f6888f6f06ef2f1be40": {
+    "id": "250301",
+    "nome": "Wheel Support — steering wheel, pedals, H-shifter and force feedback [VODKA]",
+    "dependencias": "VODKA (Windows); qualquer volante DirectInput com driver (PXN, Fanatec, Logitech, Thrustmaster, Moza; ajustado/testado em PXN V99); sua própria cópia do jogo (build Xbox 1.0.2.1), modo história apenas; funciona junto com Kerosene. Volante em modo PC, driver instalado e plugado antes de abrir o VODKA.",
+    "conflitos": "Se o gamepad for agarrado enquanto dirige (gatilho ou analógico esquerdo), o volante pausa; volta ao mexer no volante/pedal/botão; desligar com pad_takeover = 0. Volante PlayStation lido pelo próprio VODKA não é detectado. Se pedais incharem em repouso, aumentar pedal_deadzone; com vários dispositivos, pôr o nome do volante em device. 'Driver built on Manual-6'.",
+    "destinos": "Pasta VODKA\\mods.",
+    "triagem": "importavel",
+    "arquivos": "gta6_wheel.dll; gta6_wheel.ini (escrito no primeiro run, ao lado do DLL, recarregado ao vivo); gta6_wheel.log; README.md (referência completa em inglês e francês)."
+  },
+  "bed74fed44d9f176063745c2a2e23834f902dd0f5003eabb98cc8948c298ad01": {
+    "id": "250307",
+    "nome": "Chaos VI — chaos mod with 120 random effects and Twitch/TikTok voting",
+    "dependencias": "ViceHook 0.14.0 ou mais recente (se não quiser o ViceMenu, basta copiar bin\\ViceHook.dll para mods); para voto TikTok: Python 3 (a ponte instala TikTokLive na primeira vez); a ponte pede EULER Stream signing service (vê o username assistido); ViceHook embutido no Kerosene é um fork mais antigo — Chaos VI ainda roda mas mostra aviso pedindo atualização.",
+    "conflitos": "Alguns efeitos (tamanho de corpo e cabeça, partes de veículo) chamam rotinas do jogo diretamente, são checados contra a build exata e se desligam em outra. Linhas 'usable' e 'conflict' de packs Lua passaram a ser ignoradas; C++ effect packs não são mais carregados (só Lua).",
+    "destinos": "Pasta mods que o loader lê (a pasta mods do jogo).",
+    "triagem": "importavel",
+    "arquivos": "ChaosVI.asi; pasta ChaosVI/ (efeitos, exemplo de packs, pasta effects/Chaos VI, pasta sounds com activate.mp3 opcional, pasta TikTok Bridge com 'Start TikTok Bridge.bat'); mods\\ChaosVI\\effects\\Chaos VI (para atualizar)."
+  },
+  "c2639294983a92c53451f1b64bd11a2be15e48ee2a194691fff36bb3fc4c7656": {
+    "id": "250308",
+    "nome": "Pet Menu — cat and dog companions that follow, ride along and protect you",
+    "dependencias": "ViceHook; PC build (Xbox build 1.0.2.1 do jogo).",
+    "conflitos": "O ViceMenu também abre com F4 — se rodar ambos, mudar a tecla num deles (PetMenu.ini permite F1–F12, letra, dígito, Insert/Home/End/Delete ou virtual-key).",
+    "destinos": "Pasta mods onde está ViceHook.dll.",
+    "triagem": "importavel",
+    "arquivos": "PetMenu.asi; PetMenu.ini."
+  },
+  "e9a6c2f971688396b46830e4472f61d314a5840e3978c186bc4d0e00da62bf90": {
+    "id": "250315",
+    "nome": "Spotify Radio (dazacode) — Spotify on the radio wheel with album art and a Now Playing panel [ScriptHook VI]",
+    "dependencias": "Windows 10 (1903+) ou 11; app Spotify desktop no mesmo PC (tocando neste computador, não via Spotify Connect); GTA VI build 1.0.2.1; ScriptHook VI 0.4 ou mais recente. A estação na roda tem como alvo o runner VODKA (em outras builds o mod não modifica nada e roda em modo fallback).",
+    "conflitos": "Não informado. Em builds diferentes a roda não é modificada: fallback usa o slot 'Off' do rádio com efeito de alto-falante de carro.",
+    "destinos": "Manual: copiar spotify_radio.asi do archive para a pasta shvi\\plugins\\ do ScriptHook VI. Com o gerenciador Keystone: descompactar na pasta mods do jogo (mods\\dazacode.spotify-radio\\) e rodar 'keystone play'.",
+    "triagem": "importavel",
+    "arquivos": "spotify_radio.asi; spotify_radio.ini (criado no primeiro início em shvi\\spotify-radio\\); shvi.log (linhas 'spotify-radio:'); pasta mods\\dazacode.spotify-radio\\ (Keystone)."
+  },
+  "f87b3c8c9b06ef10d29ff3d27b6932a7cd81959180801947a01d1ac7c8eab717": {
+    "id": "250316",
+    "nome": "Bank Heist Mod — rob the 8 bank vaults of Leonida as Lucia [VISE]",
+    "dependencias": "Build 1.0.2.1; VISE 0.7.1 funcionando (scripts de exemplo do VISE devem rodar — o instalador checa); Windows 10/11; VISE 0.8 NÃO é suportado ainda (ficar no 0.7.1).",
+    "conflitos": "VISE 0.8 não suportado (não posiciona o furo no balcão/porta). O plugin de alarme faz hook por endereço e se desliga se o VISE não conseguir (log bin\\bhm_alarm_guard.log). Selo de status fica sob a exibição de armas do jogo (reposicionar no menu F9 se necessário). Com alarme ainda armado, 3 estrelas ao abrir o cofre (hold_wanted controla).",
+    "destinos": "Executar o Install.bat e informar a pasta do jogo (com bin\\vise_core.dll) ou a própria pasta bin; manual: copiar bin/ do archive sobre bin/ do jogo.",
+    "triagem": "manual",
+    "arquivos": "Install.bat; Uninstall.bat; bin\\scripts\\bhm.luau; scripts\\bhm_sounds\\; scripts\\bhm_images\\; plugins\\bhm-alarm-guard.asi; bin\\vise.log; bin\\bhm_alarm_guard.log; pasta bhm-backup (gerada); archive (zip)."
+  },
+  "846d7292a4cb5fb11f7f683f145d39b58f750f5b81338fc5cdce3dc5739d5266": {
+    "id": "250318",
+    "nome": "OptiSIX for GTA 6",
+    "dependencias": "Compatível com a versão Xbox Series do jogo rodando no PC; desabilitar raytracing em placas não suportadas exige versão customizada do VODKA.",
+    "conflitos": "Reduzir a qualidade de textura pode quebrar algumas missões ou o guarda-roupa; se a pele dos personagens aparecer preta, setar DisableSubsurfaceScattering=0 no optisix.ini. Substitui o Bink2Scarlett.dll original (restaurar de ELIMINAR MOD OPTIMIZACION).",
+    "destinos": "Diretório raiz do jogo (pasta do jogo, ao lado do exe).",
+    "triagem": "manual",
+    "arquivos": "Bink2Scarlett.dll (substitui o original); optisix.ini; pasta APLICAR MOD OPTIMIZACION (contém os arquivos a copiar); pasta ELIMINAR MOD OPTIMIZACION (Bink2Scarlett.dll original)."
+  },
+  "437c35500ac8e094cc6220c7f1311a7a7c53ceb1aa64ae145cca5f29283ff6c1": {
+    "id": "250319",
+    "nome": "VicePeds — play as any of 1,400 characters and import your own 3D models [VODKA, ViceHook]",
+    "dependencias": "PC build 1.0.2.1 iniciado pelo menos uma vez pelo VODKA; ViceHook 0.9.0 ou mais recente; para o importador: Python 3.10+ (tick Add python.exe to PATH) e 'python -m pip install pillow'; Blender para .blend; uso de vicerpf (créditos); ~7 GB livres para substituir Jason.",
+    "conflitos": "Personagem no lugar de Jason não pode ser combinado com outros mods que alteram packs.rpf ou ttdb_peds_3_3.ttpf; precisa ser reinstalado após atualização do jogo. Testado só no VODKA (larp, darner e VIctory não testados).",
+    "destinos": "Copiar todo o conteúdo de VicePeds-Mod/mods para %LOCALAPPDATA%\\VODKA\\mods; personagens prontos vão para mods\\Custom Characters (carregados no próximo início); VicePeds-Importer descompactado como pasta inteira em qualquer lugar (executar VicePeds Importer.exe).",
+    "triagem": "importavel",
+    "arquivos": "VicePeds-Mod/ (pasta mods com vicerpf_mods.dll etc.); VicePeds-Importer/ com VicePeds Importer.exe; mods/Custom Characters; .character (arquivos de personagem compartilháveis)."
+  },
+  "1649f8360860b1c9b753b43ac7d2a9775fd8c024f8ad3d29b51806fd00f334db": {
+    "id": "250325",
+    "nome": "BodyKit — body shape and live weight gain for Lucia and Jason",
+    "dependencias": "Build Xbox Series 1.0.2.1 PC com ViceHook (testado no Vodka; larp, darner e VIctory não testados).",
+    "conflitos": "Compatível com Kerosene, mas a seção Body Shape dele escreve os mesmos controles — resetar antes (Kerosene > Wardrobe > Body Shape > Reset all). Se o overlay mostrar calorias como 'Not found', achar o valor diário de calorias com um memory scanner e pôr o endereço em calorie_addr.",
+    "destinos": "Pasta mods ao lado de ViceHook.dll.",
+    "triagem": "importavel",
+    "arquivos": "BodyKit.asi; pasta BodyKit/ (configurações criadas ao lado do .asi); exampleslivegain.ini (opcional, forma de peso máximo de Lucia)."
+  },
+  "d1048a6a85bf196432886c2f3c2cbbd1d43d2b7ba66c0bae856992fc54e8e9cb": {
+    "id": "250326",
+    "nome": "Brutal Fistfights VI — brutal fistfights with hit-stop and facial injuries",
+    "dependencias": "Build Xbox 1.0.2.1 PC; ViceHook, Kerosene (ViceHook incluído) ou VISE.",
+    "conflitos": "O mod também vem empacotado no GoreVI completo do mesmo autor — NÃO instalar ambos. Ao atualizar, remover builds antigas Epic Fistfights VI, Brutal Fistfights VI e -Kero.asi/-VISE.asi. O Agii's Euphoria indica BrutalFistfightsVI como conflitante (ou desligar 'Better fist fights' no Agii's).",
+    "destinos": "Pasta mods (com ViceHook/Kerosene). Com VISE apenas (sem ViceHook): usar a pasta plugins/ em vez de mods/.",
+    "triagem": "importavel",
+    "arquivos": "BrutalFistfightsVI.asi; BrutalFistfightsVI.ini."
+  },
+  "b9726b31312747354d28d44b86de11760db1b91af51de2ce3a0ffef8bac23c01": {
+    "id": "250327",
+    "nome": "Corre — drug dealing empire through a phone app",
+    "dependencias": "GTA VI 1.0.2.1 no PC via VODKA ou larp; no Windows 10 também Microsoft Edge WebView2 (já presente no Windows 11).",
+    "conflitos": "Não informado. Após desinstalar (DESINSTALAR.cmd), o progresso do mod é mantido.",
+    "destinos": "Instalador INSTALAR.cmd (encontra a pasta do jogo se o VODKA foi instalado via Americas Launcher; senão apontar para a pasta com vodka.exe ou larp.exe).",
+    "triagem": "manual",
+    "arquivos": "Archive .rar; INSTALAR.cmd; DESINSTALAR.cmd (arquivos internos não listados pela ficha; o autor é o mesmo do AUTOVice, que usa larp-phone-web)."
+  },
+  "b59247f97fa1fd11d4d76b0256cde733811fa29c5d52dae720151023a5f1fcff": {
+    "id": "250328",
+    "nome": "GoreVI — enhanced dismemberment and smooth slow motion",
+    "dependencias": "ViceHook e Kerosene (ViceHook vem incluído no Kerosene).",
+    "conflitos": "Não informado na ficha; o Agii's Euphoria (lista de mods da mesma página) declara incompatibilidade com GoreVI blood pools e slow motion (desligar em um dos dois). Empacotado com Brutal Fistfights VI no GoreVI completo — não instalar ambos (ver ficha do Brutal Fistfights VI).",
+    "destinos": "Pasta mods.",
+    "triagem": "importavel",
+    "arquivos": "GoreVI .asi (o nome exato do arquivo não é dado na ficha)."
+  },
+  "792dc94e97c0193690127e0891aa856c6bb87f793602330f12e0e6e6be777df4": {
+    "id": "250330",
+    "nome": "Grand Theft Star Wars 6 — the Force and lightsabers in Vice City",
+    "dependencias": "PC versão 1.0.2.1; um ASI loader com ViceHook do Kerosene (como VODKA); ~2,5 GB de espaço livre em disco.",
+    "conflitos": "Não informado. Mescla com CrimsonKatana (instalador do katana mescla os dois).",
+    "destinos": "Pasta do jogo — install.bat encontra a pasta do jogo e da pasta mods e construi os sabres a partir dos arquivos do jogo.",
+    "triagem": "manual",
+    "arquivos": "ForceSaber-v1.0.0.zip; install.bat; uninstall.bat; install.log (pedido pelo autor em caso de erro)."
+  },
+  "db0135370b4ff0e87046a4915a1aff931c21f55ff0960b0d409a4c531fff9089": {
+    "id": "250331",
+    "nome": "Guilty Pleasure — stripper model swapper (Vicky, Mandy, Lucia) and Lucia Swaper",
+    "dependencias": "Não explicitado; a versão plugin é um 'script extender plugin' que funciona junto aos outros mods (compatível com o ecossistema de mods VISE etc.; não nomeado).",
+    "conflitos": "USAR APENAS UMA das duas variantes. NÃO salvar (nem deixar o jogo autosalvar) com Lucia trocada — corrompe o modelo dela no save; 1.0.3 adiciona rede de segurança mas o autor não garante 100%; script Python de reparo (pode não ser exato). Variante trainer adiciona Jason como dançarino (bugada, segundo o autor).",
+    "destinos": "Ver instruções dentro do archive (a ficha não informa caminhos).",
+    "triagem": "manual",
+    "arquivos": "Archive com as duas variantes: trainer (executar com o jogo rodando) e plugin de mod loader; código-fonte de ambos; script Python para reparar saves quebrados (readme dentro)."
+  },
+  "41577d10945bf9752935b094b30e002f02222f9e5e0b67e2d98a490db8babc08": {
+    "id": "250334",
+    "nome": "Love Lock — Jason and Lucia relationship manager",
+    "dependencias": "GTA 6 PC build 1.0.2.1; VISE 0.5.0 (suporte Luau) sob Vodka — testado.",
+    "conflitos": "Não informado. A correção pausa durante missões e restrições de história; se o jogo não confirmar o nível a tempo, o lock é removido. Mudanças podem entrar em autosaves e afetar a história — espere a animação topo-direito desaparecer antes de mudar novamente.",
+    "destinos": "Pasta scripts da instalação do VISE.",
+    "triagem": "importavel",
+    "arquivos": "Love-Lock-0.3.2.zip; love-lock.luau; love-lock-ui-c1c4be2edf23.png (manter os nomes)."
+  },
+  "bcb718535d2ca12c743621da13cfc04d6dde8b50d4d217fdfc06a03a8de96111": {
+    "id": "250335",
+    "nome": "Morality Tweak — freeze Jason and Lucia's karma",
+    "dependencias": "GTA VI 1.0.2.1 no PC via runner Vodka (carrega .asi da pasta mods).",
+    "conflitos": "Em outra versão do jogo o mod confere versão, não aplica nada e registra em MoralityTweak_BySFXenzo.log.",
+    "destinos": "Pasta mods do Vodka.",
+    "triagem": "importavel",
+    "arquivos": "MoralityTweak_BySFXenzo.asi; MoralityTweak_BySFXenzo.ini (config ao vivo, recarregado mesmo com o jogo rodando); MoralityTweak_BySFXenzo.log."
+  },
+  "da2d7aaa41f71d2ae0f97ef1ffe77719cd5577cbfb8971b75f6355861c1bce98": {
+    "id": "250338",
+    "nome": "Real Brands — real-world car and weapon brands",
+    "dependencias": "GTA VI 1.0.2.1 no PC com o runner Vodka.",
+    "conflitos": "Não informado. 1.0.1 corrige crash (nomes curtos como 'BF' eram encontrados em dados não-texto; agora strings com menos de 4 caracteres são ignoradas). Nomes de lugares ('Albany Hotel and Yacht Club') não são tocados.",
+    "destinos": "Pasta mods do Vodka.",
+    "triagem": "importavel",
+    "arquivos": "RealBrands_BySFXenzo.asi; RealBrands_BySFXenzo.ini (criado no primeiro lançamento); RealBrands_BySFXenzo.log."
+  },
+  "fea9e1ca83d7a2bf10cdf6774222793fc3c33858a462e3b5544ae7edb57e2725": {
+    "id": "250339",
+    "nome": "Real Places — real Florida place names on the map",
+    "dependencias": "GTA 6 PC (build indicada pelo título/descrição; o mod é plugin .asi carregado da pasta mods do Vodka).",
+    "conflitos": "Não informado. 1.1.2 corrige crash alguns minutos após o início (o jogo reutilizava memória do nome — o mod agora confere o nome original).",
+    "destinos": "Pasta mods do Vodka.",
+    "triagem": "importavel",
+    "arquivos": "RealPlaces_BySFXenzo.asi; RealPlaces_BySFXenzo.ini (criado no primeiro lançamento: enabled=0 desativa, delay, key; [places] 'Nome no jogo=Novo nome')."
+  },
+  "2472bf65762a677429bc5b6a9f11bea9e94302ba67c8aa7a15db762948f2703a": {
+    "id": "250340",
+    "nome": "ViceCircuit — custom races, circuits and time trials",
+    "dependencias": "GTA VI 1.0.2.1; ViceHook 0.9.0 ou mais recente.",
+    "conflitos": "Não informado. Single-player offline apenas.",
+    "destinos": "Pasta mods do VODKA ao lado de ViceHook.dll.",
+    "triagem": "importavel",
+    "arquivos": "ViceCircuit-0.17.2.asi; pasta ViceCircuit/ (mapas e corridas da comunidade)."
+  },
+  "87b4603fe16a7cb72bf4c862abf122a90c2147222c5c1acd8c790be4e99180b4": {
+    "id": "250344",
+    "nome": "VI Radio – Yandex Music Edition",
+    "dependencias": "Windows 11; GTA VI 1.0.2.1; VISE; Yandex Music for Windows.",
+    "conflitos": "Não informado. Voltar faixa depende do modo de reprodução do app.",
+    "destinos": "Pasta que contém vise_core.dll (pasta do Vodka): copiar a pasta plugins do archive, resultando em plugins/yandex_radio.asi.",
+    "triagem": "importavel",
+    "arquivos": "plugins/yandex_radio.asi (copiar a pasta plugins do archive)."
+  },
+  "67d4cc5790dc26cc99ea9a255d7ec0de58b0cdb0d0d2f635dabfebbef30f5627": {
+    "id": "250347",
+    "nome": "Living Leonida — nine story characters in free roam, recruitment, and Crew phone app",
+    "dependencias": "GTA VI free roam no PC com VODKA e VISE (a ficha diz 'VODKA e VISE').",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta scripts do VODKA ou LARP/bin — estrutura final: Vodka/scripts/crew.luau e Vodka/scripts/crew_assets/, ou LARP/bin/scripts/crew.luau e Larp/bin/scripts/crew_assets/.",
+    "triagem": "importavel",
+    "arquivos": "scripts/crew.luau; pasta scripts/crew_assets/; zip 0.4.0."
+  },
+  "6d6d92d82ed1a35d8d3c01b6a51cddf785282aadc47f1e878ea0442bc7b541b9": {
+    "id": "250348",
+    "nome": "Homestead — 13 purchasable homes, furniture customization, and pets",
+    "dependencias": "Windows 64-bit com WebView2 (janela do setup); LarpCity 1.3.1 NVIDIA (stock), larp-more-better 0.6.2 Universal ou Vodka 0.7.6 para Windows x64; build do jogo Xbox Series 1.0.2.1; ViceHook não é necessário (setup detecta automaticamente a versão 0.10.1 se já usada).",
+    "conflitos": "Não informado. No LarpCity pode desligar auto-start em Installation e usar 'Play Homestead' antes do jogo; em Vodka/larp-more-better 'Start with the game' deve ficar ligado.",
+    "destinos": "Extrair todo o archive numa pasta nova mantendo as pastas Player e Artwork ao lado de Homestead.exe; setup Homestead.exe (Next > verificar pastas do launcher e saves > Install Homestead ou Install update).",
+    "triagem": "manual",
+    "arquivos": "Homestead.exe; pastas Player/ e Artwork/; atalho no desktop criado pelo setup (backup, update, rollback, uninstall); pasta de dados/saves do launcher; configs do launcher (vodka-launcher.exe/vodka.exe, larp-launcher.exe/BUILD.txt/bin, env.ini com LARP_DATA_DIR)."
+  },
+  "7a5386b1f3e87090a45e7c501c77e794a261938da3047f4ac4b31054c504a302": {
+    "id": "250351",
+    "nome": "GameShark for iFruit — in phone cheat app, vehicle spawner, and weather control",
+    "dependencias": "VODKA para Windows x64; Menyoo DX12 instalado separadamente em modo trainer com plugins habilitados (SDK alvo v4.3.0); releases mais recentes de Digamma, Sixify, Netsix e GameShark compartilham um renderer de telefone (instalar só os apps desejados).",
+    "conflitos": "Se aparecer 'Plugin off', verificar se o Menyoo carregou ifruit_gameshark.dll.",
+    "destinos": "Extrair o ZIP inteiro numa pasta separada fora do VODKA; no PowerShell rodar ./Install.ps1 -WhatIf e ./Install.ps1.",
+    "triagem": "importavel",
+    "arquivos": "ZIP v0.2.0 (game shark for ifruit...); Install.ps1; mods/Digamma.dll; ifruit_gameshark.dll (citado no diagnóstico 'Menyoo loaded ifruit_gameshark.dll'); renderer de telefone compartilhado com Digamma, Sixify e Netsix."
+  },
+  "831d1e6e5c96e9026f7d641444fdf2f69879139e4addc3b70ca95aae311f0ee8": {
+    "id": "250352",
+    "nome": "Netsix for iFruit — stream Plex movies and TV shows on the phone",
+    "dependencias": "Windows x64 e instalação VODKA funcional (o renderer de telefone tem como alvo VODKA 0.7.0 a 0.7.3 e GTA VI 1.0.2.1); acesso a um Plex Media Server com biblioteca de filmes/TV e transcodificação de vídeo habilitada; VLC 3 64-bit instalado em C:/Program Files/VideoLAN/VLC (manter a pasta plugins intacta; VLC pode ficar fechado); Digamma PC v0.5.5, Sixify v0.1.3, Netsix v0.1.4 e GameShark v0.2.0 em qualquer ordem, compartilhando um mods/Digamma.dll.",
+    "conflitos": "Reproduzir vídeo pausa o Sixify e retoma apenas a música que ele pausou ao sair (rádio GTA e outros apps do Windows inalterados). Voltar à home do telefone interrompe o playback.",
+    "destinos": "Extrair Netsix-PC-v0.1.4-win64.zip numa pasta própria fora do VODKA; no PowerShell na pasta do Install.ps1 rodar ./Install.ps1 -WhatIf e ./Install.ps1; local padrão user profile folder/AppData/Local/VODKA (portátil: -VodkaDir).",
+    "triagem": "importavel",
+    "arquivos": "Netsix-PC-v0.1.4-win64.zip; Install.ps1; mods/PlexVideo/ (plex.txt a partir de plex.txt.example, resume.txt); alternativa mods/Plexify/plex.txt ou mods/Spotify/plex.txt; mods/Digamma.dll; mods/Digamma/prefs.bin (o aplicativo Netsix fica sob mods/Digamma/... conforme o módulo Digamma; a ficha só nomeia o ZIP e os arquivos de conexão)."
+  },
+  "bdb59ecdac8df7a4f79092d759437788aaedc8ed7b1fd5a4ae062604cc23d5a7": {
+    "id": "250354",
+    "nome": "Sixify for iFruit — Plex music on the phone and Windows player",
+    "dependencias": "Windows x64; VODKA 0.7.0 a 0.7.3; GTA VI 1.0.2.1 (title image b99f876b74d4a77f); servidor Plex Media Server próprio com biblioteca musical, URL do servidor e token Plex; (Digamma PC v0.5.5, Sixify v0.1.3, Netsix v0.1.4, GameShark v0.2.0 em qualquer ordem).",
+    "conflitos": "Só um player pode usar a pasta de cada vez (fechar o player desktop antes de usar no telefone). Desligar o rádio do carro para ouvir só a música do Plex. Sixify, Netsix e Digamma lembram tema/ícone separadamente.",
+    "destinos": "Extrair Sixify-PC-v0.1.3-win64.zip em pasta gravável fora do VODKA; no PowerShell rodar ./Install.ps1 -WhatIf e ./Install.ps1; local padrão user profile folder/AppData/Local/VODKA (portátil: -VodkaDir).",
+    "triagem": "importavel",
+    "arquivos": "Sixify-PC-v0.1.3-win64.zip; Install.ps1; mods/Plexify/ (conectar ao Plex; plex.txt a partir de plex.txt.example; alternativa mods/Spotify/plex.txt); mods/Digamma.dll; mods/Digamma/Sixify.exe + Player.dll; mods/Digamma/prefs.bin (preferências); Player.dll."
+  },
+  "f5757e0d966809a63bb86710f2f82c0c96ff2a145325ed3e030151445638b8a9": {
+    "id": "250355",
+    "nome": "Digamma for iFruit — console retro emulator for phone and PC",
+    "dependencias": "VODKA (x64) + GTA VI; opcionalmente cores libretro (ZIP menor usa só os 6 embutidos); renderer Digamma.dll compartilhado com Sixify, Netsix e GameShark.",
+    "conflitos": "Não usar dois players na mesma pasta ao mesmo tempo; manter o mesmo core para saves/estados existentes (quem usava cores embutidos deve escolher Settings > Cores > Built in antes de iniciar o cartucho; cores opcionais usam outro formato de save). Instalação de Digamma/Sixify/Netsix/GameShark pode ser em qualquer ordem e compartilha um mods/Digamma.dll.",
+    "destinos": "Windows x64 do jogo instalado: extrair o ZIP para pasta fora do VODKA; no PowerShell na pasta do Install.ps1 rodar ./Install.ps1 -WhatIf (previa) e ./Install.ps1. Local padrão: user profile folder/AppData/Local/VODKA (portátil: -VodkaDir com a pasta do vodka.exe).",
+    "triagem": "importavel",
+    "arquivos": "Install.ps1; Restore.txt; mods/Digamma.dll (renderer compartilhado); pasta mods/Digamma/ com Digamma.exe, roms/ (GB, GBC, GBA, NES, SNES, Genesis), skins/; arquivos do ZIP (Digamma, Sixify, Netsix, GameShark instalados separadamente)."
+  },
+  "a5f3dbd8878d9515c8d5114e8089ce83a914abcd21f2414af1253c97f0d4fcf7": {
+    "id": "250357",
+    "nome": "Gunshot Sound Improvements (GSI) — enhanced gunfire, dynamic echoes, and bullet flybys",
+    "dependencias": "ViceHook (baixar de github.com/0x000NULL/vicehook/releases e colocar ViceHook.dll na pasta mods).",
+    "conflitos": "Não informado. Lançadores, granadas e corpo a corpo não são alterados.",
+    "destinos": "Pasta mods do VODKA (launcher: Mods > Open folder).",
+    "triagem": "importavel",
+    "arquivos": "GunEcho.asi; GunEcho.ini; ViceHook.dll (baixado separadamente)."
+  },
+  "74ef859fdff62c296b563e257a99b59cd2379b2921e1472c7583e68894893800": {
+    "id": "250358",
+    "nome": "Enhanced Triggers (DualSense) — adaptive triggers with in game menu",
+    "dependencias": "Controle DualSense ou DualSense Edge; GTA VI build 1.0.2.1 e ViceHook (github.com/0x000NULL/vicehook); testado em jogo no VODKA 0.7.6 via USB e Bluetooth (opção de gatilhos do VODKA ligada e desligada); não testado em larp, VIctory ou darner.",
+    "conflitos": "Fechar Steam Input, DS4Windows e DSX (podem esconder o controle ou sobrescrever os gatilhos). No VIctory o F3 pode estar ocupado (usar controle ou mudar tecla). Opção de gatilhos DualSense do launcher pode ficar ligada/desligada (o mod substitui os efeitos).",
+    "destinos": "Pasta mods da layer ao lado de ViceHook.dll — caminhos usuais: user profile folder/AppData/Local/VODKA/mods, .../Local/larp/mods (ou mods na pasta do larp), .../Local/victory/mods, .../Local/darner/mods.",
+    "triagem": "importavel",
+    "arquivos": "EnhancedTriggers.asi; EnhancedTriggers.ini (gerado); EnhancedTriggers.log."
+  },
+  "a3083be35a40bc70f4dc6d3c642cccaae3388ee46051bc86ce3a45e62b744beb": {
+    "id": "250359",
+    "nome": "Agii's Euphoria — realistic ragdoll physics, injury reactions, and fist fights",
+    "dependencias": "GTA VI com VISE 0.5.2 ou mais recente, incluindo a pasta scripts/lib que vem com ele.",
+    "conflitos": "Incompatível com: GoreVI blood pools e slow motion (desligar em um dos dois); BrutalFistfightsVI (ou desligar Better fist fights neste mod); outros mods de ragdoll/dano; one hit kills/NPC godmode/multiplicadores de dano de trainers; mod packs/loaders que substituem o xinput1_4.dll do VISE (VISE e todo script Luau param de iniciar).",
+    "destinos": "Copiar a pasta scripts/ do zip para a pasta do jogo (a que já tem scripts/lib), resultando em scripts/agiis_euphoria.luau.",
+    "triagem": "importavel",
+    "arquivos": "scripts/agiis_euphoria.luau; Share-Settings(OPTIONAL).bat (opcional, convite de saves); README.txt (controles, saves, compartilhamento, conflitos)."
+  },
+  "118a497ba396b0b6e0affd96fe912dbfc757b9b5d5adf517de687625f89ce30a": {
+    "id": "250360",
+    "nome": "Dynamic Weather and Seasons — dynamic weather, changing seasons, and settings menu",
+    "dependencias": "GTA VI build 1.0.2.1 e ViceHook; feito para toda layer que roda ViceHook (VODKA, larp, VIctory, darner e seus forks; testado em jogo só no VODKA 0.7.6).",
+    "conflitos": "Substitui o Dynamic Weather Fix do launcher (não rodar junto). Rain Fix do launcher pode ficar ligado ou desligado (mod tem Rain Fix próprio). Controles PlayStation podem não abrir o menu em todas as layers; teclado sempre funciona.",
+    "destinos": "Pasta mods da layer ao lado de ViceHook.dll — caminhos usuais citados: user profile folder/AppData/Local/VODKA/mods, .../Local/larp/mods (ou mods na pasta do larp), .../Local/victory/mods, .../Local/darner/mods.",
+    "triagem": "importavel",
+    "arquivos": "DynamicWeatherSeasons.asi; DynamicWeatherSeasons.ini (salvo ao lado do mod); DynamicWeatherSeasons.log."
+  },
+  "1616b3f8d9ca7c21ddb71787c8ce3c135730dcc74b713cf7da15ff090c2c4331": {
+    "id": "250361",
+    "nome": "Custom Gremio shirts and shorts",
+    "dependencias": "Não informado.",
+    "conflitos": "Não informado. Algumas peças podem ter pequeno desalinhamento de textura (dobras ou animações) por estar em teste.",
+    "destinos": "Pasta mods do launcher; para Larp ou Vodka a ficha indica tipicamente C:/Users/Username/AppData/Local/larp/mods.",
+    "triagem": "importavel",
+    "arquivos": "Arquivos do archive (não nomeados individualmente)."
+  },
+  "12f97ecf5ea2352f093ac397f43348e7e7c4e0d3cdd623454ffa432210bbed53": {
+    "id": "250362",
+    "nome": "Crimson Katana (Replace Weapon) — burning katana replacing machete",
+    "dependencias": "GTA VI PC v1.0.2.1; VODKA ou outro ASI loader com ViceHook do Kerosene.",
+    "conflitos": "Se Grand Theft Star Wars 6 estiver instalado, o instalador mescla os dois mods (ambos continuam funcionando).",
+    "destinos": "Instalador install.bat encontra sozinho a pasta do jogo e da pasta mods (ou pede para escolher).",
+    "triagem": "manual",
+    "arquivos": "CrimsonKatana-v1.0.0.zip com install.bat e uninstall.bat; construído a partir dos arquivos do jogo (nenhum arquivo de jogo incluído)."
+  },
+  "3d2972391e1af8ca239ab4efae00a386df5f8dd8da0becef221cdd324c20a3b3": {
+    "id": "250365",
+    "nome": "NativeFirstPerson — native first person camera",
+    "dependencias": "Windows 10 ou 11 (x64); host com loader VISE instalado; um launcher vodka ou port compatível com este host; pasta plugins/ funcional para módulos VISE.",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta plugins/ do host (ao lado dos outros módulos VISE).",
+    "triagem": "importavel",
+    "arquivos": "NativeFirstPerson.asi; NativeFirstPerson.ini."
+  },
+  "64c56ce282d11cf0202940181a3d9375a882ad4fcbf57b65758532fa434bf7fd": {
+    "id": "250368",
+    "nome": "Vice Patch — Exit game in the pause menu, title screen skip and pad cursor hiding [VODKA]",
+    "dependencias": "GTA 6 PC no VODKA; testado só no VODKA, na build que o VODKA tem como alvo (em outra build o DLL não reconhece nada e não faz nada).",
+    "conflitos": "Em outra build do jogo não faz nada. Idioma lido do texto do menu de pausa: só inglês e português do Brasil verificados contra o jogo; outras traduções da linha são do autor e podem não coincidir (se não reconhecido, usa idioma do sistema).",
+    "destinos": "Pasta mods do VODKA (launcher: Mods > Open folder); extrair o archive direto lá.",
+    "triagem": "confere",
+    "arquivos": "VicePatch.dll; licença; VicePatch.log (ao lado do DLL) e VicePatch.previous.log."
+  },
+  "d31a6fe455217f0d318e2c489a869659c6cc739a67215bffc5359e2690484572": {
+    "id": "250374",
+    "nome": "LeonidaFPV - FPV Drone Flight",
+    "dependencias": "Compatível com Vodka (v0.7.0+ recomendado), Larp, Darner, Victory e forks CNF-Larp.",
+    "conflitos": "Câmera do drone pode gaguejar no Larp quando o framerate cai (Vodka dá framerate maior). Não informado outros.",
+    "destinos": "Vodka: copiar LeonidaFPV.dll e a pasta LeonidaFPV de Larp\\mods (dentro do zip) para a pasta mods ao lado de vodka.exe (criar se não existir). Larp: copiar a pasta Larp do archive para o diretório que contém sua pasta Larp existente e mesclar.",
+    "triagem": "importavel",
+    "arquivos": "LeonidaFPV-v1.1.0.zip; LeonidaFPV.dll; pasta LeonidaFPV/."
+  },
+  "5beaa231e893120eafe243cbf2a917744d1648fd41c6cccbb3383188e6a8f0ab": {
+    "id": "250392",
+    "nome": "Persistent Cars — Kept cars come back to your safehouse with their mods [VODKA, ViceHook]",
+    "dependencias": "Build do jogo 1.0.2.1; ViceHook 0.10 ou mais recente na pasta mods da layer (VODKA, larp e outras layers baseadas em VIctory).",
+    "conflitos": "Não informado. Carros registrados na garagem do jogo não podem ser mantidos (evita o jogo e o mod moverem o mesmo carro).",
+    "destinos": "Pasta mods ao lado de ViceHook.dll (copiar a pasta mods do archive).",
+    "triagem": "importavel",
+    "arquivos": "PersistentCars.asi; pasta PersistentCars/ (PersistentCars.ini criado no primeiro run, kept-cars.tsv, kept-slots.txt); PersistentCars.log."
+  },
+  "d2e9d80a9e6a8ff92693fa0daf55854ea7918d79de65d1e5dbc213cb074a9c8c": {
+    "id": "250400",
+    "nome": "GalleryExporter — export phone gallery photos to JPEG",
+    "dependencias": "PC build do GTA 6; confirmado funcionando por jogadores na build vodka-rdna (outras builds não garantidas nesta primeira versão).",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta mods do launcher ou runner do PC; saída em C:\\Users\\<usuário>\\Pictures\\GTA 6 Gallery (criada automaticamente).",
+    "triagem": "confere",
+    "arquivos": "GalleryExporter.dll."
+  },
+  "287b968e525fef34db19e81592181a15f664b0ca930c8af75d5d88869887f7a5": {
+    "id": "250401",
+    "nome": "Skyline Menu — mod menu: player, vehicles, combat, chams, radio",
+    "dependencias": "PC build do GTA 6; um dos: loader de mods (iniciador do jogo), VISE, ou PengVIn (versão PengVIn nova, só testada fora do jogo e sem chams).",
+    "conflitos": "NUNCA usar duas variantes ao mesmo tempo. Se as teclas do menu do VISE coincidirem, o Skyline escolhe outras e avisa. Radio de músicas na roda de rádio do carro.",
+    "destinos": "Skyline.zip: tudo para a pasta mods do que inicia o jogo; Skyline-VISE.zip: tudo para plugins/ do VISE; Skyline-PengVIn.zip: pasta skyline para a pasta mods do PengVIn e habilitar Skyline no launcher (página Mods).",
+    "triagem": "importavel",
+    "arquivos": "Skyline.zip; Skyline-VISE.zip; Skyline-PengVIn.zip; pasta skyline/ (inclui skyline/music para o Skyline Radio)."
+  },
+  "bb306cbab38f9ddf4acd11ffee4deecf27f929a06329215d8848664d12d7944a": {
+    "id": "250412",
+    "nome": "Ober Driver",
+    "dependencias": "VISE 0.6.0 ou mais recente.",
+    "conflitos": "Não informado. Importante: ficar perto do veículo e não deixá-lo sozinho por muito tempo — sair do carro por muito tempo faz perder a corrida, e se afastar muito a pé encerra o turno.",
+    "destinos": "Pasta scripts/ do VISE (copiar a pasta scripts do archive e mesclar).",
+    "triagem": "importavel",
+    "arquivos": "scripts/ober_driver.luau; scripts/lib/ober_*.luau; scripts/media/ober_*.png; scripts/media/Inter-LICENSE.txt; scripts/.data/ober_driver.json (estado)."
+  },
+  "126c55ab4aef97fee54892ac2bb5e11b39bb52b5bee86860da9db44e63b6c038": {
+    "id": "250413",
+    "nome": "ViceCam — Drone Driving Camera and 3D GPS Turn Arrows [VISE]",
+    "dependencias": "VISE 0.7.0 ou mais recente instalado pelo VODKA launcher (Mods > VISE) com vise-luau.asi habilitado; modo história; testado no VODKA 0.7.7 com build 1.0.2.1 (outras builds podem se comportar diferente).",
+    "conflitos": "Não confundir com o mod ViceCam (câmera livre) de PEVsufferer — é outro mod. Em auto-aim (Dead Eye) deixa a câmera como está; ao mirar de dentro do veículo devolve a câmera drive-by; ao tirar o telefone devolve a câmera do telefone; motion blur desligado por padrão (pode causar flicker em algumas configurações).",
+    "destinos": "Rodar 'Install ViceCam.cmd', que copia os scripts para a pasta scripts ao lado de vodka.exe (VODKA portátil: install.ps1 -Target \"D:\\VODKA\\scripts\").",
+    "triagem": "importavel",
+    "arquivos": "Install ViceCam.cmd; install.ps1; vicecam.luau; lib\\vicecam_*.luau; pasta vicecam_fonts; scripts\\.data\\vicecam.json (configurações); archive."
+  },
+  "8ec1f7e43f90e619694f44c17ea40ea2defacb64e47e07a1f8e3ddb300a4294e": {
+    "id": "250420",
+    "nome": "Home Makeup and Makeup Refresh",
+    "dependencias": "GTA 6 Xbox Series build 1.0.2.1 (ex.: via VODKA ou LARP); VISE 0.6.2 ou mais recente (ABI 1.6).",
+    "conflitos": "Não informado (bug corrigido em v1.1.0: proteção da pia às vezes interferia em navegar/trocar estilos no salão).",
+    "destinos": "Pasta plugins/ da instalação do VISE.",
+    "triagem": "importavel",
+    "arquivos": "home-makeup.asi; plugins/home-makeup-unlocked.txt (estilos de salão desbloqueados, criado em runtime); plugins/home-makeup.ini (gerado no primeiro lançamento)."
+  },
+  "9db7155dbdbd1b409c84e1f3fc279690f03b9ac6a17fdb54e5ed0c4da5ad7054": {
+    "id": "250421",
+    "nome": "Real Car Names — Real Vehicle Names",
+    "dependencias": "VISE (inclui vise-luau.asi); dependências necessárias incluídas no pacote; suporta localização russa; não modifica archives do jogo.",
+    "conflitos": "Não informado.",
+    "destinos": "Instalação VODKA: copiar o conteúdo da pasta Install para a pasta que contém vodka.exe; em Mods > VISE conferir todos os componentes habilitados. Com VISE já instalado: CarLabels.asi em plugins/ e RealCarNames.luau em scripts/. Larp CNF (não testado pelo autor): copiar Install para a pasta com larp.exe (geralmente Larp\\bin).",
+    "triagem": "importavel",
+    "arquivos": "Pasta Install/; CarLabels.asi; RealCarNames.luau; Cars.html (lista completa jogo x nome real); vise-luau.asi (deve existir em plugins/); vise.ini."
+  },
+  "27c256db6911c2d3254e9e762e0666b8776cb244809ca68e57eb01fd8f8f3725": {
+    "id": "250427",
+    "nome": "Real Garages VI — Own Parking Lots, Vehicle Registration and Delivery via a Phone App [VISE]",
+    "dependencias": "GTA 6 PC build 1.0.2.1; VISE 0.6.0 ou mais recente; phone-kit 0.3.0 ou mais recente (biblioteca de dazacode; o app Sunshine é adicionado por ela). Modelos/peças vêm de Kerosene (créditos).",
+    "conflitos": "Bugs conhecidos: telefone pode congelar/crashar com o app aberto, especialmente se Jason guarda o telefone subitamente (bug do phone-kit) — fechar e reabrir o telefone ou recarregar o save. Builds diferentes de 1.0.2.1 não suportadas. Sem o mod, veículos registrados não ficam nas vagas e não podem ser entregues; dinheiro gasto permanece.",
+    "destinos": "Copiar scripts/ do archive para scripts/ do VISE (a que contém phone_kit), mantendo as pastas e substituindo os arquivos solicitados.",
+    "triagem": "importavel",
+    "arquivos": "scripts/real_garages.luau; scripts/lib/real_garages_*.luau; scripts/phone_kit/apps/sunshine/ (pasta); scripts/.data/real_garages.json (pintura e peças dos carros)."
+  },
+  "5f5ed195d2fb456aeefba164de19365cdda3f448f35d1748874a8c413d7e5219": {
+    "id": "250428",
+    "nome": "Real Android Phone — Your Real Android Phone Screen on the In-Game Phone [ReShade]",
+    "dependencias": "ReShade 6.8.0+ com suporte total a add-ons instalado para o exe do jogo (DirectX 10/11/12; efeitos podem ser pulados); SDK Platform-Tools for Windows (adb) da Android developer site; Android 11 ou mais recente (testado pelo autor em Samsung Galaxy S23 Ultra); computador com o jogo em 1.0.2.1; não suporta iPhone.",
+    "conflitos": "Não é mod multiplayer/online. Autor testou com só uma forma de rodar o jogo. Apps de banco, vídeos protegidos e tela de PIN ficam pretos. Funciona com o futuro mod de 3D estereoscópico do autor.",
+    "destinos": "Na pasta do programa que executa o jogo (Gerenciador de Tarefas > jogo > Abrir local do arquivo): vice-real-phone.addon64; a pasta vice-phone-link/ pode ficar em qualquer lugar.",
+    "triagem": "manual",
+    "arquivos": "vice-real-phone.addon64; vice-real-phone.ini (botões customizáveis); vice-real-phone.log; pasta vice-phone-link/ com vice-phone-link.exe, adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll (SDK Platform-Tools)."
+  },
+  "85332443295f42342b239212cfea98dff1822609f5476ad7ac627c6690140539": {
+    "id": "250434",
+    "nome": "phone-kit — Custom Apps for the iFruit Phone: Wallet and VI Menu on the Phone [VISE]",
+    "dependencias": "GTA 6 PC build 1.0.2.1 (VODKA, larp e outros); VISE 0.5.2 ou mais recente; Windows 10/11 com Microsoft Edge WebView2 Runtime (incluído no Windows 11); para o app VI Menu: VI Menu 0.3.0 ou mais novo; Keystone (loader recomendado pelo autor).",
+    "conflitos": "Limites: VISE aceita no máximo 8 tiles de home screen compartilhados entre mods; VISE guarda 16 imagens (phone-kit usa 3 de frames + 1 por ícone de app); após abrir um app o web view usa ~300–500 MB; páginas rodam a 15–30 fps.",
+    "destinos": "Autor recomenda instalar pelo Keystone: descompactar phone-kit e os apps desejados (Wallet, VI Menu) na pasta mods do jogo, uma pasta cada; rodar 'keystone check' e 'keystone play'. Sem Keystone (como mod VISE): copiar o conteúdo das pastas plugins e scripts dos archives para as pastas equivalentes do VISE, mantendo a estrutura.",
+    "triagem": "importavel",
+    "arquivos": "Archives: phone-kit 0.3.0 (plugin VISE, host WebView2, script Luau e page kit), Wallet 0.3.0, VI Menu on the phone 0.3.0; app.json (arquivos de outros mods listados por apps); pasta mods por app."
+  },
+  "d5754aad7fd7c195a6e85d1e060ca2a505db390381bf97f0e5985d7be0e00915": {
+    "id": "250440",
+    "nome": "Islamic GTA (Modest Leonida) — Modest Clothing for NPCs and a Bank-Employee Outfit for Lucia [ASI]",
+    "dependencias": "Build GTA VI PC 1.0.2.1; VISE ou ViceHook; segundo o autor, funciona nas builds VODKA, Larp/LarpCity e VIctory via VISE ou ViceHook.",
+    "conflitos": "Não informado. Não modifica arquivos .exe e .rpf; sem funções de rede.",
+    "destinos": "Com VISE: pasta plugins/ na pasta do jogo (ou do runner). Com ViceHook apenas (sem VISE): pasta mods/.",
+    "triagem": "importavel",
+    "arquivos": "IslamicGTA.asi; IslamicGTA.log (ao lado do .asi)."
+  },
+  "2543aa8d68c48105eea9799d616004124c3e4100f1f60be0b1c877980f18809e": {
+    "id": "250441",
+    "nome": "Fath Scenario Sandbox — Physics Sandbox, Spawner, and World Editor",
+    "dependencias": "GTA VI rodando no PC pelo launcher Vodka; ViceHook.",
+    "conflitos": "Não informado. Não abre durante missão de história (fecha entrando em missão e limpa o que foi spawnado).",
+    "destinos": "Pasta mods do VODKA (launcher: Mods > Open folder).",
+    "triagem": "importavel",
+    "arquivos": "mods/ViceHook.dll; mods/FathsScenarioSandbox.asi; pasta mods/FathsScenarioSandbox/ (imagens de menu e README completo, ao lado do .asi); FathsScenarioSandbox.ini; FathsScenarioSandbox.log; FathsScenarioSandbox-1.2.zip."
+  },
+  "f9a0313b801f192a11e28f950ab0954bc7352498aeebbe0b9397d2519beaa053": {
+    "id": "250442",
+    "nome": "YouTube Music Radio and Phone for Darner (VISE)",
+    "dependencias": "VISE com plugins/vise-luau.asi instalado; Pear Desktop.",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta que contém darner.exe (mesclar as pastas plugins e scripts do ZIP).",
+    "triagem": "importavel",
+    "arquivos": "Pastas plugins/ e scripts/ do zip (merge); ytm_radio.toml (configuração customizável, mantida ao atualizar); backup de arquivos YT Music existentes."
+  },
+  "1eb315a9c90bb3e8f9b3fb37a4896b171ecd57a005411511c6bb3183e28a5b95": {
+    "id": "250447",
+    "nome": "Quick Arsenal — Weapon Menu and Saved Loadouts",
+    "dependencias": "ViceHook.",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta mods ao lado de ViceHook.dll.",
+    "triagem": "importavel",
+    "arquivos": "QuickArsenal.asi (zip)."
+  },
+  "734f36a0eccdade47e467ac4c10e5a0fc5cec4dc479e9727474f5e11c2aefbb4": {
+    "id": "250449",
+    "nome": "Menu FPS Unlocker (v0.1.2) — Unlocked Frame Rate in Pause Menu and Map",
+    "dependencias": "Instalação compatível existente de GTA VI 1.0.2.1 com suporte ASI; ViceHook 0.14.0 é opcional. Compatibilidade: Tequila 0.3.0 (build ID 9948c3aeb4d5-20261216220514, carregamento direto testado no jogo); VODKA 0.7.7 (build ID 6a4f304a73eb-20261217013752, só checagens offline).",
+    "conflitos": "Não informado. A cópia ativa permanece em memória até sair: fechar o jogo antes de substituir/remover.",
+    "destinos": "Pasta mods existente do jogo (uma cópia).",
+    "triagem": "confere",
+    "arquivos": "MenuFPSUnlocker.asi (sem arquivo de configuração); MenuFPSUnlocker.log ao lado do exe do host (e MenuFPSUnlocker.log.1)."
+  },
+  "c1877e9929465cc6d8c5ad0651687c757f9654b095bdb8ebb6a9bea37d0b84bd": {
+    "id": "250450",
+    "nome": "Wardrobe Studio (1.0.6) — Over 24,000 Clothing Pieces and 2,300 Outfits",
+    "dependencias": "GTA VI Xbox Series PC build 1.0.2.1 com VODKA ou LarpCity; Windows 10/11 64-bit; loader de mods já instalado: ViceHook (ou a cópia incluída no Kerosene como ViceHook.dll na pasta mods, só uma presente; não incluído no download) OU VISE 0.6.2+ sem ViceHook (versões antigas não sempre desenham menus).",
+    "conflitos": "Manter apenas uma cópia de ViceHook.dll na pasta mods; se tiver VISE e ViceHook, ambos podem ficar, mas não copiar o ViceHook.dll do VISE para mods; com LMB, é suportado também. Outro programa como VODKA AMD funciona com pasta mods e um desses loaders.",
+    "destinos": "Instalador Install.bat (3 estágios: Folders, Build, Install) detecta VODKA, LarpCity e LMB ou permite apontar outro .exe do jogo; os arquivos são movidos para o lugar e os substituídos vão para backup.",
+    "triagem": "manual",
+    "arquivos": "wardrobe-studio-1.0.6.zip; Install.bat; arquivos gerados em pasta temporária (build ~5 min); arquivo de instalação listado pelo instalador; versões ViceHook.dll (incluída no Kerosene) ou VISE."
+  },
+  "feb2cdf8e87cfd6f95264fe4fc914ebca5bf68dac12a1d75f849752a3cbcf19f": {
+    "id": "250451",
+    "nome": "AUTOVice — Phone Car Dealership and Odometer",
+    "dependencias": "GTA VI 1.0.2.1 no PC via VODKA Americas Launcher ou larp; Microsoft Edge WebView2 (já no Windows 11; obrigatório instalar no Windows 10); ViceHook incluído no pacote.",
+    "conflitos": "Não informado. O instalador não roda com o jogo aberto; DESINSTALAR.cmd restaura arquivos originais em backup e preserva compras e quilometragem.",
+    "destinos": "Escolher UMA pasta de idioma (AUTOVice-PT-BR ou AUTOVice-English) e rodar INSTALAR.cmd, que detecta a pasta do jogo (Americas Launcher) ou pede para apontar para vodka.exe ou larp.exe.",
+    "triagem": "manual",
+    "arquivos": "INSTALAR.cmd; INSTALAR.cmd (pasta English); BAIXAR-FOTOS.cmd; DESINSTALAR.cmd; AUTOVice-PT-BR/; AUTOVice-English/; ViceHook (incluído no pacote; a ficha aponta vicehook/ViceHook.log e vicehook/Concessionaria/concessionaria.log); logs/larp-phone-web.log na pasta do jogo."
+  },
+  "091d3fdedc47e823bb2aeafc5d6f44b7be0d052c6ff4b6c2d45e3e348b8d81e4": {
+    "id": "250452",
+    "nome": "Make Way — Traffic Yields to Your Siren",
+    "dependencias": "VODKA com VISE (vise_core.dll e vise.ini na pasta do VODKA); scripts Luau habilitados (enable_luau_watch = true, padrão no vise.ini).",
+    "conflitos": "Não informado; não altera wanted level nem comportamento policial.",
+    "destinos": "Pasta do VODKA com vodka.exe — o script fica em vodka-win64/scripts/siren-yield.luau.",
+    "triagem": "importavel",
+    "arquivos": "siren-yield.luau; vise.log (vodka-win64/vise.log)."
+  },
+  "c7eee6f1d47df0e08d52a554bfb685fd20e523caa2e3d0a9591a646046afff20": {
+    "id": "250455",
+    "nome": "Auto Drive — Autopilot With Normal Camera and Traffic Light Fixes",
+    "dependencias": "GTA VI build 1.0.2.1 rodando em VODKA (larp) com ViceHook; trainer Kerosene instalado.",
+    "conflitos": "Em outra build o mod ainda funciona, mas verifica o código do jogo e desabilita automaticamente as duas correções de semáforo (com aviso na tela).",
+    "destinos": "Pasta mods do VODKA.",
+    "triagem": "importavel",
+    "arquivos": "VIAutoDrive.asi."
+  },
+  "e615a55f26a6b311ad9da702848d6a6426f24b580a1c5a20041238a0399984ee": {
+    "id": "250457",
+    "nome": "All Vehicle Unlock Register (AVUR) — Unlock Any Vehicle and Register at Moses",
+    "dependencias": "GTA VI no PC (ex.: VODKA) na build 1.0.2.1; ViceHook 0.9.0 ou mais recente com ViceMenu instalado (mods/ViceHook.dll e mods/ViceMenu.asi presentes).",
+    "conflitos": "Não informado. Em outra build do jogo o plugin se desliga automaticamente. 'Make my vehicle ready for Moses' não deve ser usado em carros já registrados (marca como roubado e remove o rastreador).",
+    "destinos": "Extrair a pasta mods do zip na pasta do jogo (ex.: E:/GAMES/Vodka/) de forma que mescle; mods/ e mods/scripts/.",
+    "triagem": "importavel",
+    "arquivos": "mods/AVURKeyless.asi (ao lado de ViceMenu.asi); mods/scripts/all-vehicle-unlock-register/ com main.lua, manifest.ini, pricecap.txt, README.md, CHANGELOG.md, LICENSE; settings.txt e mods/ViceHook.log; zip all-vehicle-unlock-register-1.13.0.zip."
+  },
+  "1c0ccb96f604f4497688998849d16562c994de848f34e593e630b30be305161f": {
+    "id": "250458",
+    "nome": "Unicorn Party Shirt — Pony Themed Shirt Replacer",
+    "dependencias": "vicerpf instalado primeiro.",
+    "conflitos": "Não informado (substitui a Crystal Wave Graphic T Shirt).",
+    "destinos": "Pasta mods do jogo.",
+    "triagem": "importavel",
+    "arquivos": "vicerpf.dll; pasta vicerpf/ (extrair do arquivo do mod para mods/)."
+  },
+  "f0a30d9b0902e38918d68da19eb83f16e8f18d98e3d6e6818d709f74140d48fa": {
+    "id": "250459",
+    "nome": "MyRyde Rideshare Missions — Rideshare Jobs and Passenger System",
+    "dependencias": "GTA VI story mode, build 1.0.2.1 (outras builds não testadas); VODKA, larp ou VIctory com ViceHook 0.9.0 ou mais recente e ViceMenu; Lua mods habilitado no ViceMenu.",
+    "conflitos": "Não informado. Se o jogo gaguejar com ViceHook 0.12 ou 0.13, tentar ViceHook 0.11.0 (também funciona com Ryde Missions).",
+    "destinos": "Copiar o conteúdo da pasta mods do zip manual para a pasta mods do launcher (user profile folder/AppData/Local/<launcher>/mods, ex.: larp, vodka ou VIctory), ao lado de ViceMenu.asi.",
+    "triagem": "importavel",
+    "arquivos": "mods/scripts/ryde_missions/ (pasta); mods/RydeMissionsBank.asi; README.txt (passos completos no zip)."
+  },
+  "2ab9b507a3823e8b74b8a1acd6fe9015963345efa617c88b772c12d314f1c0ea": {
+    "id": "250460",
+    "nome": "PERSIAN Language Trainer — Kerosene Inspired Menu in Persian",
+    "dependencias": "Não informado; inspirado no Kerosene, mas a ficha não declara dependência explícita.",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta mods do jogo (mencionada como \"game's mods folder\").",
+    "triagem": "importavel",
+    "arquivos": "Arquivos do arquivo compactado (não nomeados individualmente na ficha)."
+  },
+  "983a47319a786b5c82cc5cb62aa8b9212ffcb6f82edff5a4dc00f447ab5c30c5": {
+    "id": "250461",
+    "nome": "Radio Volume Control — Separate In Car Radio Volume Slider",
+    "dependencias": "Loader CNF-Larp compilado contra build amd-4.7.3 (em outra build registra aviso e se desativa).",
+    "conflitos": "Em build diferente da amd-4.7.3 o mod se desativa. Compartilha o botão nativo da roda de rádio (só ativa com a roda na tela).",
+    "destinos": "Pasta bin do loader ao lado de larp.exe — normalmente user profile folder/AppData/Local/CNF-Larp-AMD/bin/.",
+    "triagem": "confere",
+    "arquivos": "winmm.dll (proxy que encaminha as 181 exports à biblioteca do sistema); Oswald-SemiBold.ttf; promptfont.ttf; radio_style.ini."
+  },
+  "07d5054b37d10eea477befae69ac7d4af481d0dddea30ce16386a1518124a226": {
+    "id": "250463",
+    "nome": "Sorry Officer! — Police Traffic Stops and Extra Patrols",
+    "dependencias": "GTA VI 1.0.2.1 no PC; VISE v0.4.0 ou mais recente (para cobrar multas: VISE v0.5.2+; versões antigas emitem o bilhete sem tirar dinheiro).",
+    "conflitos": "Não informado. Nada acontece enquanto já procurado, dirigindo carro de polícia ou em serviço no viDuty; se o jogo te tornar procurado durante a parada, a polícia padrão assume.",
+    "destinos": "Pasta de scripts carregada pelo VISE (pasta scripts).",
+    "triagem": "importavel",
+    "arquivos": "sorryofficer.luau (cabeçalho do arquivo contém as configurações)."
+  },
+  "53212e21a768d1aa26010254af6502ab8dcbb1aea7deef756d605ecc901ca292": {
+    "id": "250466",
+    "nome": "VI DualSense Audio — Controller Speaker Audio Output",
+    "dependencias": "Windows x64; VODKA testado nas versões 0.7.1 a 0.7.6 com a build Xbox 1.0.2.1 correspondente; instalação VISE compatível com suporte a HUD e plugin de teclas, ABI 1.4; controle DualSense com endpoint de reprodução ativo no Windows (USB recomendado).",
+    "conflitos": "Jogar offline apenas; compatibilidade com fora do intervalo testado de VODKA, outras builds, outros launchers, controles ou combinações de mods não foi estabelecida. Voz de conversas telefônicas, instruções de navegação e roteamento por categoria individual não são garantidos; sem paridade completa com o áudio do PlayStation.",
+    "destinos": "Raiz do VODKA: pasta mods/ e pasta plugins/.",
+    "triagem": "importavel",
+    "arquivos": "VODKA/mods/VI-DualSenseAudio.dll; VODKA/mods/VI-DualSenseAudio.ini; VODKA/plugins/VI-DualSenseOverlay.asi; vise.ini (seção [vise], enable_overlay = true)."
+  },
+  "76f81a7f17d10b8f3305acb4b5c87e8e795819623471a058aef3facc8a8d1617": {
+    "id": "250468",
+    "nome": "Spotify APP MOD — In Game Spotify Phone App and Radio Station",
+    "dependencias": "GTA VI Xbox build 1.0.2.1 rodando no Windows com VODKA 0.6.3 na pasta que contém vodka.exe (os arquivos VISE embutidos são só para essa build); Windows 10/11 64-bit com internet; app Spotify desktop e conta Spotify Premium (o Spotify restringe controle de reprodução de apps a Premium); app de desenvolvedor gratuito do Spotify criado pelo usuário (developer.spotify.com/dashboard; nome não pode começar com 'Spot'; Redirect URI http://127.0.0.1:8888/callback; Web API).",
+    "conflitos": "Só uma estação de música por vez: NÃO instalar YouTube APP MOD junto, pois vi_radio.asi substitui qualquer outro vi_radio. Manter plugins/vi_radio.toml com auto_update = off, senão o vi_radio volta à versão original e a pausa pelo telefone para de funcionar. Substitui plugins, scripts e profiles existentes (com backup recomendado).",
+    "destinos": "Arrastar todo o conteúdo da pasta mod-files do zip para a pasta que contém vodka.exe (mesmo nível), escolhendo Replace para plugins, scripts e profiles; fazer backup de qualquer xinput1_4.dll existente. (Na ficha o link de download aparece como '[invalid URL]' no texto raspado.)",
+    "triagem": "importavel",
+    "arquivos": "xinput1_4.dll; vise_core.dll; vise.ini; pasta profiles; plugins/spotify_phone.asi; plugins/vi_radio.asi; plugins/vi_radio.toml; plugins/vise-luau.asi; scripts/spotify_phone.luau; pasta scripts/spotify_phone; pasta scripts/lib; licenses; SHA256SUMS.txt (verificação opcional via Get-FileHash); credenciais em user profile folder/AppData/Roaming/gta6-spotify-phone/."
+  },
+  "91f1dcfdfad40d956eebf5b681cf2f2a1f29995585b61616ea609a37e8f0658a": {
+    "id": "250469",
+    "nome": "Brian Boatworks and Marina (1.0.4) — Working Marina, Boat Customization, and Storage",
+    "dependencias": "Windows x64, Vodka padrão, GTA VI Xbox 1.0.2.1 build 1794606036; ViceHook 0.3.2+ (0.13.0 e 0.14.0 testados no jogo com teclado/mouse; testes ao vivo passaram no 0.14.2); VISE 0.7.1 Windows x64 runner bundle recomendado (só testes offline no VISE 0.6.0). Ordem: VISE, depois ViceHook, depois Marina; copiar apenas bin/ViceHook.dll para mods/, mantendo xinput1_4.dll na raiz do runner e pulando o install.bat do ViceHook.",
+    "conflitos": "VISE e NMVI dedicam hooks às mesmas funções de streaming: manter só uma cópia ativa e reinstalar NMVI após atualizar o VISE (atualização pode restaurar vise-vfs.asi padrão). Não usar install.bat do ViceHook dentro do runner VISE (-Replace pode sobrescrever o loader). Se Marina 1.0.2 rebaixou o ViceHook, reinstalar o ViceHook oficial copiando só bin/ViceHook.dll e rodar o undo antigo da Marina antes de restaurar.",
+    "destinos": "Instalador: Install-Marina.cmd na pasta que contém vodka.exe. Manual: copiar mods, plugins, scripts, NativeUIVI-probe, licenses e vise-vfs.ini para o runner (raiz do runner e mods/). O instalador grava backups em Marina-Backups (inclui plugins/vise-vfs.asi e vise-vfs.ini).",
+    "triagem": "manual",
+    "arquivos": "Brians-Boatworks-and-Marina-v1.0.4-installer.zip (Install-Marina.cmd, Undo-Marina.cmd); Brians-Boatworks-and-Marina-v1.0.4.zip (pastas mods, plugins, scripts, NativeUIVI-probe, licenses, vise-vfs.ini); bin/ViceHook.dll do ViceHook; plugins/vise-vfs.asi; vise.log (erros 'nmvi')."
+  },
+  "b113e2a02127bc2c18ad560677cab7cdd97526dc4655aa99af2b0958cda02423": {
+    "id": "250470",
+    "nome": "NMVI Native Menus VI (0.2.0) — Native Shop and Phone Menu Framework",
+    "dependencias": "Windows x64, Vodka padrão, GTA VI Xbox 1.0.2.1 build 1794606036; ViceHook 0.3.2+ (0.13.0 e 0.14.0 testados no jogo; 0.14.2 testado com a integração Marina); VISE 0.7.1 Windows x64 runner bundle recomendado (provedor só passou em testes offline no VISE 0.6.0).",
+    "conflitos": "NMVI e o provedor do VISE dedicam hooks às mesmas funções de streaming — manter só uma cópia ativa. Se migrando de instalador legado, rodar o desinstalador correspondente antes (Marina antes de NMVI). Se Marina 1.0.2 rebaixou o ViceHook, reinstalar o runtime oficial copiando só bin/ViceHook.dll sem install.bat.",
+    "destinos": "Extrair NMVI-Native-Menus-VI-0.2.0.zip na pasta que contém vodka.exe (raiz do runner, onde fica xinput1_4.dll do VISE); pasta mods/ contém ViceHook.dll e recebe NMVI.asi; plugins/ e vise-vfs.ini do VISE ficam na raiz.",
+    "triagem": "manual",
+    "arquivos": "NMVI-Native-Menus-VI-0.2.0.zip; mods/NMVI.asi; mods/ViceHook.dll (copiar apenas bin/ViceHook.dll, vindo do ViceHook); plugins/vise-vfs.asi (backup antes) e vise-vfs.ini (backup antes) — o provedor do NMVI substitui os do VISE; vise.log (erros 'nmvi')."
+  },
+  "515b6df7b8be506ffba1935f924847354966e5caedeb9dde17815d7257e92a98": {
+    "id": "250472",
+    "nome": "Glove Compartment (1.2.2) — 237 Pairs of Gloves in the Wardrobe",
+    "dependencias": "GTA VI Xbox 1.0.2.1, build 1794606036; instalação funcional do ViceHook. Para controle, build do Vodka cujo leitor de input o mod reconheça (teclado funciona via ViceHook).",
+    "conflitos": "Não declarado como conflito; combina com Too Much Baggage 1.9.4 quando ambos os mods de guarda-roupa são usados (a linha Stash Bags aparece antes de Gloves).",
+    "destinos": "Pasta mods/ ao lado de ViceHook.dll.",
+    "triagem": "importavel",
+    "arquivos": "Gloves.asi; pasta GlovesUI/ (inteira); Gloves.ini (criado/usado para salvar escolhas — preservar em atualizações); mods/ViceHook.log (diagnóstico)."
+  },
+  "c7b517a295956edd62be3fe114341e7c8662ab696fe4e52f52c7ed41606b69c7": {
+    "id": "250481",
+    "nome": "Manual Transmission — Drop In Manual Gearbox and Rev Counter",
+    "dependencias": "Runner suportado pelo VISE (VODKA, LarpCity ou CNF Larp); release mais recente do VISE ao lado do executável do runner (versões antigas não suportadas).",
+    "conflitos": "Com VISE overlay e Steam overlay ligados ao mesmo tempo, o jogo pode travar na tela de carregamento (hooks de Present se chamam): desligar o Steam overlay ou deixar enable_overlay = false. LarpCity e CNF Larp compartilham o mesmo caminho de input, mas não foram testados. Com vista do mapa/câmera, segurar DPAD DOWN devolve os botões ao jogo.",
+    "destinos": "Pasta VISE plugins/ ao lado do executável do runner — no VODKA, a pasta que contém vodka.exe.",
+    "triagem": "importavel",
+    "arquivos": "ManualTransmission.asi (?); ManualTransmission.ini; vise.ini (enable_overlay = true); vise.log (quando log = true). A ficha diz 'Drag both files' para o plugins/, mas só nomeia ManualTransmission.ini."
+  },
+  "d81e943e63e3ede45e69916ede1188133707198853750f3b8a6f6ba1fd37f378": {
+    "id": "250482",
+    "nome": "Any Pet Companion — 116 Animal Models as Loyal Pets",
+    "dependencias": "GTA VI no PC com ViceHook 0.14.0 ou mais recente e ViceMenu (ViceHook.dll e ViceMenu.asi na pasta mods do jogo).",
+    "conflitos": "Não informado.",
+    "destinos": "Descompactar na pasta que contém mods (ex.: E:/GAMES/Vodka), sobrescrevendo, para criar mods/scripts/pet-companion/.",
+    "triagem": "importavel",
+    "arquivos": "mods/scripts/pet-companion/{main.lua, animals.lua, lang.lua, manifest.ini, README.md, LICENSE}; opcional mods/scripts/pet-companion/lang.txt (ex.: launcher=pl ou pt-BR)."
+  },
+  "d87f6ee8e83e83add027ca6647af8804bc3a3190e7af2fdb9e4421b99962a790": {
+    "id": "250483",
+    "nome": "Simple Fishing Market — Keep and Sell Caught Fish",
+    "dependencias": "VISE.",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta plugins/.",
+    "triagem": "importavel",
+    "arquivos": "fish-market.asi."
+  },
+  "3d88776461edb3ea841d200d0fb4c8d2a4b03890e7c2b402218a1b8ae3472a0f": {
+    "id": "250484",
+    "nome": "NativeQuit — Quit Game Option in the Pause Menu",
+    "dependencias": "VISE loader ABI 1.5+ com pasta plugins/ funcional; qualquer port/runtime compatível (vodka, larp etc.).",
+    "conflitos": "Não informado.",
+    "destinos": "Pasta plugins/ do host, junto aos outros módulos VISE.",
+    "triagem": "importavel",
+    "arquivos": "NativeQuit.asi; NativeQuit.ini."
+  },
+  "8d7a07ef9ccf12a34591df5843a894c9833c23ae1e4996457b0b50d18dd104e4": {
+    "id": "249719",
+    "nome": "Vice Custom - Save Editor",
+    "dependencias": "Windows 10 ou 11; PS5 retail com GTA VI (sem jailbreak; usa PS5 Data Transfer + GarlicSaves); Xbox Series X|S com save em nuvem sincronizado pelo app oficial do Xbox no PC.",
+    "conflitos": "não informado",
+    "destinos": "Não informado (a ficha só diz para extrair o ZIP em qualquer lugar do PC e rodar o instalador .exe).",
+    "triagem": "save_midia",
+    "arquivos": "Instalador Vice Custom (.exe) dentro do ZIP vice-custom_1796994057_174046.zip"
+  },
+  "fb253172e032ec8f3dc08013633ce4c1b74ec001a506debd9e9a9aaf685fe90b": {
+    "id": "250485",
+    "nome": "ViceDealerships — Buy Cars Directly at Dealerships",
+    "dependencias": "VODKA Launcher (testado na v0.7.7); VISE VI Script Extender recomendado v0.7.1+.",
+    "conflitos": "Não informado.",
+    "destinos": "Auto: instalador INSTALL.bat localiza a pasta do VODKA e copia para plugins/ e mods/. Manual: files/plugins/ViceDealerships.asi para a pasta plugins/; files/mods/ViceDealerships_stands.ini para a pasta mods/.",
+    "triagem": "importavel",
+    "arquivos": "ViceDealerships.asi; ViceDealerships_stands.ini; vise.ini (ajuste enable_overlay = true)."
+  }
+}
