@@ -29,10 +29,98 @@ pub enum Dependency {
     Vise052,
 }
 
-struct Release {
-    url: &'static str,
-    filename: &'static str,
-    sha256: &'static str,
+struct Release<'a> {
+    url: &'a str,
+    filename: &'a str,
+    sha256: &'a str,
+}
+
+#[derive(Clone)]
+pub struct OfficialRelease {
+    pub dependency: Dependency,
+    pub label: String,
+    url: String,
+    filename: String,
+    sha256: String,
+}
+
+impl OfficialRelease {
+    fn asset(&self) -> Release<'_> {
+        Release { url: &self.url, filename: &self.filename, sha256: &self.sha256 }
+    }
+}
+
+pub fn displayed_label(releases: &[OfficialRelease], dependency: Dependency) -> &str {
+    releases.iter().find(|entry| entry.dependency == dependency)
+        .map_or(dependency.label(), |entry| entry.label.as_str())
+}
+
+pub fn merged_vise_plan(vise: &Package, hook: &Package, runner: Option<&Runner>) -> Result<Vec<File>> {
+    let mut plan = Dependency::Vise.plan(vise, runner)?;
+    let bridge = plan.iter_mut().find(|file| file.to == Path::new("ViceHook.dll"))
+        .context("O pacote do VISE não contém ViceHook.dll na raiz.")?;
+    bridge.from = hook.payload_file(Path::new("bin/ViceHook.dll"))?;
+    Ok(plan)
+}
+
+#[derive(serde::Deserialize)]
+struct GithubRelease {
+    tag_name: String,
+    assets: Vec<GithubAsset>,
+}
+
+#[derive(serde::Deserialize)]
+struct GithubAsset {
+    name: String,
+    digest: Option<String>,
+}
+
+pub fn latest_releases() -> Vec<OfficialRelease> {
+    [
+        (Dependency::ViceHook, "0x000NULL/vicehook", "ViceHook", "ViceHook-", "-windows-x64.zip"),
+        (Dependency::Vise, "letilav0/VISE", "VISE", "VISE-Runner-Bundle-", "-windows-x64.zip"),
+        (Dependency::Nmvi, "sjackp/nmvi", "NMVI", "NMVI-Native-Menus-VI-", ".zip"),
+    ]
+    .into_iter()
+    .filter_map(|(dependency, repo, label, prefix, suffix)| {
+        let output = package::hidden_command(system_curl().ok()?)
+            .args(["--fail", "--silent", "--show-error", "--proto", "=https",
+                "--max-time", "8", "--max-filesize", "1048576", "--user-agent", "VIse-Manager"])
+            .arg(format!("https://api.github.com/repos/{repo}/releases/latest"))
+            .output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let release: GithubRelease = serde_json::from_slice(&output.stdout).ok()?;
+        let version = release.tag_name.strip_prefix('v').unwrap_or(&release.tag_name);
+        if version.split('.').count() != 3
+            || !version.split('.').all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+        {
+            return None;
+        }
+        let filename = format!("{prefix}{version}{suffix}");
+        let asset = release.assets.into_iter().find(|asset| asset.name == filename)?;
+        let digest = asset.digest.as_deref()?.strip_prefix("sha256:")?;
+        if digest.len() != 64 || !digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        Some(OfficialRelease {
+            dependency,
+            label: format!("{label} {version}"),
+            url: format!("https://github.com/{repo}/releases/download/{}/{filename}", release.tag_name),
+            filename,
+            sha256: digest.to_ascii_lowercase(),
+        })
+    })
+    .collect()
+}
+
+fn system_curl() -> Result<PathBuf> {
+    #[cfg(windows)]
+    return Ok(PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot indisponível.")?)
+        .join("System32/curl.exe"));
+    #[cfg(not(windows))]
+    Ok(PathBuf::from("curl"))
 }
 
 impl Dependency {
@@ -69,7 +157,7 @@ impl Dependency {
         if self.is_vicehook() { "vicehook.dll" } else if self == Self::Nmvi { "nmvi.asi" } else { "vise_core.dll" }
     }
 
-    fn release(self) -> Release {
+    fn release(self) -> Release<'static> {
         match self {
             Self::ViceHook => Release {
                 url: "https://github.com/0x000NULL/vicehook/releases/download/v0.14.2/ViceHook-0.14.2-windows-x64.zip",
@@ -102,29 +190,30 @@ impl Dependency {
         }
     }
 
-    pub fn download(self) -> Result<(Package, PathBuf)> {
+    pub fn download(self, official: Option<&OfficialRelease>) -> Result<(Package, PathBuf)> {
         let base =
             PathBuf::from(std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA indisponível.")?);
         let cache = package::safe_target(&base, Path::new("Vice Mods/downloads"))?;
         fs::create_dir_all(&cache)?;
-        let path = self.download_to(&cache)?;
+        let path = if let Some(official) = official {
+            self.download_release(&cache, official.asset())?
+        } else {
+            self.download_to(&cache)?
+        };
         Ok((Package::open(&path)?, path))
     }
 
     fn download_to(self, folder: &Path) -> Result<PathBuf> {
-        let release = self.release();
+        self.download_release(folder, self.release())
+    }
+
+    fn download_release(self, folder: &Path, release: Release<'_>) -> Result<PathBuf> {
         let dest = package::safe_target(folder, Path::new(release.filename))?;
         if dest.is_file() && verify(&dest, release.sha256)? {
             return Ok(dest);
         }
         let temp = tempfile::NamedTempFile::new_in(folder)?;
-        #[cfg(windows)]
-        let curl =
-            PathBuf::from(std::env::var_os("SystemRoot").context("SystemRoot indisponível.")?)
-                .join("System32/curl.exe");
-        #[cfg(not(windows))]
-        let curl = PathBuf::from("curl");
-        let output = package::hidden_command(curl)
+        let output = package::hidden_command(system_curl()?)
             .args([
                 "--fail",
                 "--location",
@@ -239,11 +328,8 @@ pub fn needed<'a>(paths: impl IntoIterator<Item = &'a Path>, runner: &Runner) ->
         || has("Octane.asi")
         || has("Kerosene.asi")
         || has("ViceMenu.asi");
-    // ViceHook presente sem ViceMenu na mesma pasta mods também exige o pacote oficial
-    // (o ViceMenu acompanha o ViceHook; sem ele os Lua mods e o menu não carregam).
-    let hook_incomplete = (has("ViceHook.dll") || runner.vicehook()) && runner.vice_menu_folders().is_empty();
-    if (!has("ViceHook.dll") && !runner.vicehook() && (menu || hook) && runner.vice_menu_folders().is_empty())
-        || hook_incomplete
+    if (menu && !has("ViceMenu.asi") && runner.vice_menu_folders().is_empty())
+        || (hook && !has("ViceHook.dll") && !runner.has_vicehook_runtime())
     {
         result.push(Dependency::ViceHook);
     }
@@ -297,6 +383,20 @@ mod tests {
             let pack = Package::open(&path).unwrap();
             let plan = dep.plan(&pack, None).unwrap();
             assert!(!plan.is_empty(), "{}", dep.label());
+        }
+    }
+
+    #[test]
+    #[ignore = "baixa os releases atuais dos três projetos oficiais"]
+    fn latest_official_downloads() {
+        let cache = tempfile::tempdir().unwrap();
+        let releases = latest_releases();
+        assert_eq!(releases.len(), 3);
+        for release in releases {
+            let path = release.dependency.download_release(cache.path(), release.asset()).unwrap();
+            let package = Package::open(&path).unwrap();
+            assert!(!release.dependency.plan(&package, None).unwrap().is_empty());
+            println!("{}", release.label);
         }
     }
 

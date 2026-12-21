@@ -121,7 +121,10 @@ pub fn requires(text: &str, keyword: &str) -> bool {
             let n = n.trim();
             before.contains(n) || be.ends_with(n) || after.contains(n) || as_.starts_with(n)
         });
-        if !negated {
+        let compatibility = ["compativel com", "compatibilidade com", "compatible with"]
+            .iter()
+            .any(|phrase| be.ends_with(phrase));
+        if !negated && !compatibility {
             return true;
         }
     }
@@ -338,7 +341,7 @@ pub fn loose_destination(file: &Path, family: Family) -> Option<Destination> {
 /// Carregadores presentes na instalação: `(VISE ativo, ViceHook + menu)`.
 pub fn installed(runner: &crate::library::Runner) -> (bool, bool) {
     let vise = runner.vise();
-    let hook = runner.vicehook() && !runner.vice_menu_folders().is_empty();
+    let hook = runner.has_vicehook_runtime();
     (vise, hook)
 }
 

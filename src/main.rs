@@ -126,6 +126,7 @@ fn dependency_target(runner: &Runner, dep: Dependency, plan: &[File]) -> Result<
         let expected = if dep.is_vicehook() { "vicehook" } else if dep == Dependency::Nmvi { "nmvi" } else { "vise" };
         r.id.is_some()
             && ((title.contains(expected)
+                && (!dep.is_vicehook() || !r.files.iter().any(|path| path == Path::new("vise_core.dll")))
                 && r.files.iter().any(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(dep.anchor()))))
                 || library::replaces_loader(&title, replaces))
     }).collect();
@@ -143,6 +144,7 @@ struct Preview {
     plan: Result<Vec<File>>,
     review: compat::Review,
     dependency: Option<(Dependency, PathBuf)>,
+    merged_hook: Option<Package>,
     /// Sugestão lida do README/INSTALL do pacote ou do texto colado pelo usuário.
     notes: notes::Notes,
     /// De onde veio a sugestão automática (ex.: "README.md").
@@ -160,6 +162,7 @@ struct Preview {
     /// Arquivos ignorados por já serem do carregador instalado (path, dono).
     loader_skips: Vec<(PathBuf, String)>,
     replace_loader: bool,
+    exclusive_loader: bool,
     /// Família do carregador escolhida na revisão (detectada ou manual).
     family: Option<loader::Family>,
     /// Detecção automática (família + pistas) para exibir na revisão.
@@ -208,12 +211,23 @@ fn prune_loader_files(
     (Ok(kept), skips)
 }
 
-fn preserve_loader_configs(runner: Option<&Runner>, plan: Result<Vec<File>>) -> (Result<Vec<File>>, Vec<(PathBuf, String)>) {
+fn preserve_loader_configs(
+    runner: Option<&Runner>,
+    plan: Result<Vec<File>>,
+    replaceable: &[PathBuf],
+) -> (Result<Vec<File>>, Vec<(PathBuf, String)>) {
     let (Ok(files), Some(runner)) = (&plan, runner) else { return (plan, Vec::new()) };
     if package::loader_kind(&files.iter().map(|f| f.to.clone()).collect::<Vec<_>>()).is_none() {
         return (Ok(files.clone()), Vec::new());
     }
-    let skips: Vec<_> = files.iter().filter(|f| library::shared_loader_config(&f.to) && runner.engine.join(&f.to).is_file())
+    let skips: Vec<_> = files.iter().filter(|f| {
+        library::shared_loader_config(&f.to)
+            && runner.engine.join(&f.to).is_file()
+            && !replaceable.iter().any(|path| {
+                path.to_string_lossy().replace('\\', "/")
+                    .eq_ignore_ascii_case(&f.to.to_string_lossy().replace('\\', "/"))
+            })
+    })
         .map(|f| (f.to.clone(), tr!("configuração existente"))).collect();
     let kept = files.iter().filter(|f| !skips.iter().any(|(p, _)| *p == f.to)).cloned().collect();
     (Ok(kept), skips)
@@ -262,7 +276,8 @@ impl Preview {
             Some((release, _)) => release.plan(&package, runner),
             None => package.plan(destination, has_vise),
         };
-        let (raw_plan, config_skips) = if update_of.is_none() { preserve_loader_configs(runner, raw_plan) } else { (raw_plan, Vec::new()) };
+        let replaceable = update_of.as_ref().map_or(&[][..], |target| target.owned.as_slice());
+        let (raw_plan, config_skips) = preserve_loader_configs(runner, raw_plan, replaceable);
         let (plan, mut loader_skips) = if dependency.is_some() { (raw_plan, Vec::new()) } else { prune_loader_files(
             runner, raw_plan, update_of.as_ref().map(|u| u.id.as_str()),
         ) };
@@ -317,6 +332,7 @@ impl Preview {
             plan,
             review,
             dependency,
+            merged_hook: None,
             notes: package_notes,
             notes_source: package_source,
             installation: String::new(),
@@ -326,6 +342,7 @@ impl Preview {
             update_of,
             loader_skips,
             replace_loader: false,
+            exclusive_loader: false,
             family,
             detection,
         };
@@ -347,13 +364,16 @@ impl Preview {
 
     /// Recalcula plano e revisão para o destino atual (e o carregador instalado).
     fn recompute(&mut self, runner: Option<&Runner>, _vise: bool) {
-        library::set_loader_replacement(self.replace_loader);
+        self.set_loader_mode();
         let family = if self.dependency.is_some() { None } else { self.family };
-        let plan = match self.dependency.as_ref() {
-            Some((dep, _)) => dep.plan(&self.package, runner),
-            None => self.package.plan_for(self.destination, family),
+        let plan = match (&self.merged_hook, &self.dependency) {
+            (Some(hook), _) => dependencies::merged_vise_plan(&self.package, hook, runner),
+            (None, Some((dep, _))) => dep.plan(&self.package, runner),
+            (None, None) => self.package.plan_for(self.destination, family),
         };
-        let (plan, config_skips) = if self.update_of.is_none() || self.replace_loader { preserve_loader_configs(runner, plan) } else { (plan, Vec::new()) };
+        let replaceable = self.update_of.as_ref().filter(|_| !self.replace_loader)
+            .map_or(&[][..], |target| target.owned.as_slice());
+        let (plan, config_skips) = preserve_loader_configs(runner, plan, replaceable);
         let (plan, mut skips) = if self.dependency.is_some() { (plan, Vec::new()) } else { prune_loader_files(
             runner, plan, self.update_of.as_ref().map(|u| u.id.as_str()),
         ) };
@@ -361,8 +381,21 @@ impl Preview {
         self.plan = plan;
         self.loader_skips = skips;
         self.review = Self::review(runner, &self.plan, &self.package, self.update_of.as_ref());
+        if self.merged_hook.is_some() && let Some(runner) = runner
+            && let Err(err) = library::check_merged_vise(runner)
+        {
+            self.review.blocked.push(err.to_string());
+        }
         push_loader_skips(&mut self.review, &self.loader_skips);
         self.publish_destination_hint();
+    }
+
+    fn set_loader_mode(&self) {
+        if self.exclusive_loader {
+            library::set_exclusive_loader();
+        } else {
+            library::set_loader_replacement(self.replace_loader);
+        }
     }
 
     /// Coloca no review a sugestão de destino atual (texto colado > README do pacote).
@@ -549,9 +582,7 @@ impl Preview {
                     })
                 };
                 let has_vise = runner.vise() || in_plan("vise_core.dll");
-                // ViceHook na pasta mods exige ViceMenu junto (bloqueio até o loader estar completo).
-                let has_hook = (runner.vicehook() && !runner.vice_menu_folders().is_empty())
-                    || (in_plan("ViceHook.dll") && in_plan("ViceMenu.asi"));
+                let has_hook = runner.has_vicehook_runtime() || in_plan("ViceHook.dll");
                 // "não precisa de VISE", "VISE opcional", "sem VISE" não contam como exigência.
                 let needs = |k: &str| loader::requires(&req, k);
                 // Save/mídia/console/ferramenta: o texto de dependências descreve o uso do jogo,
@@ -563,11 +594,14 @@ impl Preview {
                             entry.id
                         ));
                     }
-                    if (needs("vicehook") || needs("vicemenu")) && !has_hook {
+                    if needs("vicehook") && !has_hook {
                         review.blocked.push(tr!(
-                            "Ficha {} exige ViceHook/ViceMenu, que não foram detectados nesta instalação (nem no pacote).",
+                            "Ficha {} exige ViceHook.dll, que não foi detectada nesta instalação nem no pacote.",
                             entry.id
                         ));
+                    }
+                    if needs("vicemenu") && !in_plan("ViceMenu.asi") && runner.vice_menu_folders().is_empty() {
+                        review.warnings.push(tr!("Ficha {} menciona ViceMenu, que não foi detectado.", entry.id));
                     }
                     if needs("kerosene")
                         && !in_plan("Kerosene.asi")
@@ -635,7 +669,8 @@ struct App {
     log_pick: Option<usize>,
     lang: i18n::Lang,
     /// Consulta de atualização em andamento (thread separada do `worker`).
-    update_worker: Option<Receiver<Result<updates::UpdateInfo>>>,
+    update_worker: Option<Receiver<(Result<updates::UpdateInfo>, Vec<dependencies::OfficialRelease>)>>,
+    official_releases: Vec<dependencies::OfficialRelease>,
     /// Última consulta de atualização concluída (Some = aviso disponível).
     update_info: Option<updates::UpdateInfo>,
     /// Versão que o usuário marcou "Depois" nesta sessão (não mostra mais o aviso).
@@ -693,6 +728,7 @@ impl App {
             log_pick: None,
             lang,
             update_worker: None,
+            official_releases: Vec::new(),
             update_info: None,
             update_later: None,
             update_checked: false,
@@ -825,7 +861,8 @@ impl App {
         let context = context.clone();
         let repo = updates::repo();
         std::thread::spawn(move || {
-            let _ = tx.send(updates::check_for(&repo));
+            let releases = dependencies::latest_releases();
+            let _ = tx.send((updates::check_for(&repo), releases));
             context.request_repaint();
         });
     }
@@ -884,20 +921,61 @@ impl App {
     }
 
     fn fetch_dependency(&mut self, context: &egui::Context, release: Dependency) {
+        let official = self.official_releases.iter().find(|entry| entry.dependency == release).cloned();
+        self.fetch_dependency_release(context, release, official, false);
+    }
+
+    fn fetch_merged_vise(&mut self, context: &egui::Context) {
+        let runner = self.runner.clone();
+        self.do_work(context, move || {
+            let releases = dependencies::latest_releases();
+            let vise = releases.iter().find(|release| release.dependency == Dependency::Vise)
+                .context("Atualize a lista para consultar o release oficial do VISE.")?;
+            let hook = releases.iter().find(|release| release.dependency == Dependency::ViceHook)
+                .context("Atualize a lista para consultar o release oficial do ViceHook.")?;
+            let (package, path) = Dependency::Vise.download(Some(vise))?;
+            let (hook_package, _) = Dependency::ViceHook.download(Some(hook))?;
+            let plan = dependencies::merged_vise_plan(&package, &hook_package, runner.as_ref())?;
+            let target = runner.as_ref().map(|runner| dependency_target(runner, Dependency::Vise, &plan))
+                .transpose()?.flatten();
+            let mut preview = Preview::new(package, runner.as_ref(), Some((Dependency::Vise, path)), target);
+            preview.merged_hook = Some(hook_package);
+            preview.name = format!("{} + {} (Experimental)", vise.label, hook.label);
+            preview.recompute(runner.as_ref(), runner.as_ref().is_some_and(Runner::vise));
+            Ok(Finished::Package(Box::new(preview)))
+        });
+    }
+
+    fn fetch_dependency_release(
+        &mut self,
+        context: &egui::Context,
+        release: Dependency,
+        official: Option<dependencies::OfficialRelease>,
+        exclusive: bool,
+    ) {
         let runner = self.runner.clone();
         self.suspended_preview = self.preview.take();
         self.do_work(context, move || {
-            let (package, path) = release.download()?;
-            let update_of = if let Some(runner) = runner.as_ref() {
+            let (package, path) = release.download(official.as_ref())?;
+            let update_of = if let Some(runner) = runner.as_ref().filter(|_| !exclusive) {
                 let plan = release.plan(&package, Some(runner))?;
                 dependency_target(runner, release, &plan)?
             } else { None };
-            Ok(Finished::Package(Box::new(Preview::new(
+            let mut preview = Preview::new(
                 package,
                 runner.as_ref(),
                 Some((release, path)),
                 update_of,
-            ))))
+            );
+            if let Some(official) = official {
+                preview.name = official.label;
+            }
+            if exclusive {
+                preview.exclusive_loader = true;
+                preview.replace_loader = true;
+                preview.recompute(runner.as_ref(), runner.as_ref().is_some_and(Runner::vise));
+            }
+            Ok(Finished::Package(Box::new(preview)))
         });
     }
 
@@ -1000,14 +1078,28 @@ impl App {
                 let menu = ui::button(ui, "DEPENDÊNCIAS", ui::Kind::Default, enabled, f32::NAN);
                 egui::Popup::menu(&menu).show(|ui| {
                     ui.set_min_width(280.0);
-                    ui.label(tr!("Escolha uma versão"));
-                    ui.label(tr!("Confira a compatibilidade com seu runner e mods."));
+                    ui.label(tr!("Instalar um único carregador"));
+                    ui::hint(ui, "Substitui os carregadores gerenciados, incluindo a mesclagem. Uma cópia de segurança será criada.");
                     egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                        for choice in Dependency::CHOICES {
-                            if ui.button(i18n::t(choice.label())).clicked() {
-                                release = Some(choice);
+                        for dependency in [Dependency::ViceHook, Dependency::Vise, Dependency::Nmvi] {
+                            let official = self.official_releases.iter().find(|entry| entry.dependency == dependency);
+                            let version = dependencies::displayed_label(&self.official_releases, dependency);
+                            let label = if dependency == Dependency::Nmvi {
+                                version.to_owned()
+                            } else {
+                                tr!("Somente {}", version)
+                            };
+                            if ui.button(label).clicked() {
+                                release = Some((dependency, official.cloned(), dependency != Dependency::Nmvi));
                             }
                         }
+                        ui.collapsing(tr!("Versões anteriores"), |ui| {
+                            for choice in Dependency::CHOICES {
+                                if ui.button(i18n::t(choice.label())).clicked() {
+                                    release = Some((choice, None, choice != Dependency::Nmvi));
+                                }
+                            }
+                        });
                     });
                 });
                 if ui::button(ui, "IMPORTAR PASTA", ui::Kind::Default, enabled, f32::NAN).clicked()
@@ -1032,8 +1124,11 @@ impl App {
                 {
                     self.open_package(ui.ctx(), path);
                 }
-                if let Some(choice) = release {
-                    self.fetch_dependency(ui.ctx(), choice);
+                if let Some((choice, official, exclusive)) = release.filter(|_| enabled) {
+                    self.fetch_dependency_release(ui.ctx(), choice, official, exclusive);
+                }
+                if ui::button(ui, "INSTALAR VISE + ViceHook", ui::Kind::Default, enabled, f32::NAN).clicked() && enabled {
+                    self.fetch_merged_vise(ui.ctx());
                 }
                 let export = ui::button(ui, "EXPORTAR", ui::Kind::Default, enabled, f32::NAN);
                 egui::Popup::menu(&export).show(|ui| {
@@ -1307,7 +1402,7 @@ impl App {
                     for release in needed {
                         if ui::button(
                             ui,
-                            &tr!("BAIXAR {}", release.label().to_uppercase()),
+                            &tr!("BAIXAR {}", dependencies::displayed_label(&self.official_releases, release).to_uppercase()),
                             ui::Kind::Default,
                             enabled,
                             f32::NAN,
@@ -2116,7 +2211,7 @@ impl App {
         let Some(preview) = &mut self.preview else {
             return;
         };
-        library::set_loader_replacement(preview.replace_loader);
+        preview.set_loader_mode();
         let mut cancel = false;
         let mut accept = false;
         let mut dependency = None;
@@ -2157,13 +2252,19 @@ impl App {
                         .desired_width(f32::INFINITY),
                 );
                 ui.add_space(4.0);
-                if let Some((release, cached)) = &preview.dependency {
+                if let Some((_, cached)) = &preview.dependency {
                     ui::badge(
                         ui,
-                        &tr!("{} · SHA-256 CONFERIDO", release.label().to_uppercase()),
+                        &tr!("{} · SHA-256 CONFERIDO", preview.name.to_uppercase()),
                         theme::SUCCESS,
                     );
                     ui::path(ui, tr!("ZIP guardado em {}", display_path(cached)), theme::MUTED);
+                    if preview.merged_hook.is_some() {
+                        ui::notice(ui, "Experimental: combina o VISE com a DLL do ViceHook na raiz. O ViceMenu do ViceHook avulso fica fora do pacote. Desative o ViceHook avulso antes de instalar.", theme::WARNING);
+                    }
+                    if preview.exclusive_loader {
+                        ui::notice(ui, "Esta instalação substituirá os carregadores gerenciados, incluindo a mesclagem. Uma cópia de segurança será criada.", theme::WARNING);
+                    }
                 } else {
                     ui::section(ui, "LOCAL DO MOD (ARQUIVOS SEM PASTA DEFINIDA)");
                     ui::hint(ui, &tr!("O carregador do mod (logo abaixo) define a pasta padrão (VISE: plugins/; ViceHook: mods/). Este combo força uma pasta única para os arquivos sem pasta."));
@@ -2203,7 +2304,7 @@ impl App {
                         let (has_vise, has_hook) = self.runner.as_ref().map(loader::installed).unwrap_or((false, false));
                         let other_loader_notice = match preview.family {
                             Some(loader::Family::Vise) if !has_vise && has_hook => Some(tr!("Este mod é do VISE, mas a instalação tem apenas ViceHook. O VISE carrega plugins .asi do ViceHook, mas confirme se o VISE precisa ser instalado.")),
-                            Some(loader::Family::ViceHook) if !has_hook && has_vise => Some(tr!("Este mod é do ViceHook, mas a instalação tem apenas VISE. O ViceHook.dll + ViceMenu.asi podem ser necessários na pasta mods/.")),
+                            Some(loader::Family::ViceHook) if !has_hook && has_vise => Some(tr!("Este mod usa ViceHook, mas a instalação tem apenas VISE. Confira se o mod exige ViceHook.dll.")),
                             _ => None,
                         };
                         if let Some(notice) = other_loader_notice {
@@ -2304,7 +2405,7 @@ impl App {
                     }
                 }
                 ui::divider(ui);
-                if (preview.dependency.as_ref().is_some_and(|(dep, _)| *dep != Dependency::Nmvi)
+                if !preview.exclusive_loader && preview.merged_hook.is_none() && (preview.dependency.as_ref().is_some_and(|(dep, _)| *dep != Dependency::Nmvi)
                     || preview.package.name.to_ascii_lowercase().starts_with("vise")
                     || preview.package.name.to_ascii_lowercase().starts_with("vicehook"))
                     && preview.plan.as_ref().ok().and_then(|p| package::loader_kind(&p.iter().map(|f| f.to.clone()).collect::<Vec<_>>())).is_some() {
@@ -2389,7 +2490,7 @@ impl App {
                             for release in releases {
                                 if ui::button(
                                     ui,
-                                    &tr!("BAIXAR {}", release.label().to_uppercase()),
+                                    &tr!("BAIXAR {}", dependencies::displayed_label(&self.official_releases, release).to_uppercase()),
                                     ui::Kind::Default,
                                     true,
                                     f32::NAN,
@@ -2493,7 +2594,7 @@ impl App {
             let preview = self.preview.take().unwrap();
             let runner = self.runner.clone().unwrap();
             self.do_work(ctx, move || {
-                library::set_loader_replacement(preview.replace_loader);
+                preview.set_loader_mode();
                 // Keep the extracted package alive until all copies have completed.
                 let plan = preview.plan?;
                 let backup = if preview.replace_loader {
@@ -2509,10 +2610,20 @@ impl App {
                     None => result,
                 };
                 if let Some(update) = &preview.update_of {
-                    kept(library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook))?;
+                    let result = if preview.merged_hook.is_some() {
+                        library::update_merged_vise(&runner, &update.id, preview.name.clone(), &plan, identity)
+                    } else {
+                        library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook)
+                    };
+                    kept(result)?;
                     Ok(Finished::Updated("Mod atualizado e ativado."))
                 } else {
-                    kept(library::import_package(&runner, preview.name, &plan, identity, vicehook))?;
+                    let result = if preview.merged_hook.is_some() {
+                        library::import_merged_vise(&runner, preview.name, &plan, identity)
+                    } else {
+                        library::import_package(&runner, preview.name, &plan, identity, vicehook)
+                    };
+                    kept(result)?;
                     Ok(Finished::Updated("Mod importado e ativado."))
                 }
             });
@@ -2523,6 +2634,161 @@ impl App {
 #[cfg(test)]
 mod dependency_replacement_tests {
     use super::*;
+
+    #[test]
+    fn exclusive_install_replaces_combined_and_standalone_loaders() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let engine = sandbox.path().join("engine");
+        fs::create_dir(&engine).unwrap();
+        fs::write(engine.join("vodka.exe"), []).unwrap();
+        let runner = Runner::open(&engine).unwrap();
+        let payload = sandbox.path().join("payload");
+        fs::write(&payload, b"fixture").unwrap();
+        let plan = |paths: &[&str]| paths.iter().map(|path| File {
+            from: payload.clone(),
+            to: PathBuf::from(path),
+        }).collect::<Vec<_>>();
+        let vise = plan(&["vise_core.dll", "ViceHook.dll", "plugins/vise-menu.asi"]);
+        let hook = plan(&["mods/ViceHook.dll", "mods/ViceMenu.asi"]);
+        library::import(&runner, "VISE + ViceHook (Experimental)".into(), &vise).unwrap();
+        library::import(&runner, "Unrelated mod".into(), &plan(&["mods/Example.asi"])).unwrap();
+        library::set_exclusive_loader();
+        let backup = library::backup_loader_replacement(&runner, &hook, None).unwrap();
+        library::import(&runner, "ViceHook only".into(), &hook).unwrap();
+        assert!(backup.join("engine/vise_core.dll").is_file());
+        assert!(!engine.join("vise_core.dll").exists());
+        assert!(!engine.join("ViceHook.dll").exists());
+        assert!(engine.join("mods/ViceHook.dll").is_file());
+        library::import(&runner, "VISE only".into(), &vise).unwrap();
+        assert!(!engine.join("mods/ViceHook.dll").exists());
+        assert!(!engine.join("mods/ViceMenu.asi").exists());
+        assert!(engine.join("vise_core.dll").is_file());
+        assert!(engine.join("mods/Example.asi").is_file());
+        let titles: Vec<_> = library::inspect(&runner).unwrap().into_iter().map(|row| row.title).collect();
+        assert_eq!(titles, vec!["Unrelated mod", "VISE only"]);
+    }
+
+    #[test]
+    fn side_mission_markers_accepts_root_vicehook_without_vicemenu() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let engine = sandbox.path().join("engine");
+        let bundle = sandbox.path().join("markers");
+        fs::create_dir_all(&engine).unwrap();
+        fs::create_dir_all(&bundle).unwrap();
+        fs::write(engine.join("larp.exe"), []).unwrap();
+        fs::write(bundle.join("SideMissionMarkers.asi"), b"markers").unwrap();
+        let runner = Runner::open(&engine).unwrap();
+        let mut package = Package::open(&bundle).unwrap();
+        package.catalog = Some(package::CatalogEntry {
+            id: "250803".into(),
+            nome: "Side Mission Markers".into(),
+            dependencias: "ViceHook 0.28.1 ou mais recente (VODKA/VIctory/larp); build Xbox 1.0.2.1.".into(),
+            conflitos: String::new(),
+            destinos: "pasta mods/".into(),
+            triagem: "importavel".into(),
+            arquivos: "SideMissionMarkers.asi".into(),
+        });
+        let plan = Ok(vec![File {
+            from: bundle.join("SideMissionMarkers.asi"),
+            to: "mods/SideMissionMarkers.asi".into(),
+        }]);
+        assert!(Preview::review(Some(&runner), &plan, &package, None).blocked
+            .iter().any(|message| message.contains("250803") && message.contains("ViceHook.dll")));
+        fs::write(engine.join("ViceHook.dll"), b"hook").unwrap();
+        let review = Preview::review(Some(&runner), &plan, &package, None);
+        assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+    }
+
+    #[test]
+    fn catalogued_vise_bundle_can_install_on_a_clean_runner() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let engine = sandbox.path().join("engine");
+        let bundle = sandbox.path().join("vise");
+        fs::create_dir_all(&engine).unwrap();
+        fs::create_dir_all(&bundle).unwrap();
+        fs::write(engine.join("vodka.exe"), []).unwrap();
+        fs::write(bundle.join("vise_core.dll"), b"vise").unwrap();
+        fs::write(bundle.join("ViceHook.dll"), b"bridge").unwrap();
+        let runner = Runner::open(&engine).unwrap();
+        let mut package = Package::open(&bundle).unwrap();
+        let catalog: std::collections::HashMap<String, package::CatalogEntry> =
+            serde_json::from_str(include_str!("catalog.json")).unwrap();
+        package.catalog = catalog.into_values().find(|entry| entry.id == "249494");
+        assert!(package.catalog.is_some());
+        let preview = Preview::new(package, Some(&runner), Some((Dependency::Vise08, bundle)), None);
+        assert!(preview.review.blocked.is_empty(), "{:?}", preview.review.blocked);
+        assert!(loader::requires("Requer ViceHook e ViceMenu", "vicemenu"));
+    }
+
+    #[test]
+    fn experimental_merge_adopts_verified_manual_hook_without_vicemenu() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let engine = sandbox.path().join("engine");
+        let vise_dir = sandbox.path().join("vise");
+        let hook_dir = sandbox.path().join("hook");
+        for path in [&engine, &vise_dir, &hook_dir.join("bin")] {
+            fs::create_dir_all(path).unwrap();
+        }
+        fs::write(engine.join("vodka.exe"), []).unwrap();
+        fs::write(vise_dir.join("vise_core.dll"), b"vise").unwrap();
+        fs::write(vise_dir.join("ViceHook.dll"), b"old bridge").unwrap();
+        fs::write(hook_dir.join("bin/ViceHook.dll"), b"official hook").unwrap();
+        fs::write(hook_dir.join("bin/ViceMenu.asi"), b"menu").unwrap();
+        fs::write(hook_dir.join("bin/ViceMenu.ini"), b"ini").unwrap();
+        fs::create_dir(hook_dir.join("docs")).unwrap();
+        let runner = Runner::open(&engine).unwrap();
+        let vise = Package::open(&vise_dir).unwrap();
+        let hook = Package::open(&hook_dir).unwrap();
+        let old_plan = Dependency::Vise.plan(&vise, Some(&runner)).unwrap();
+        library::import(&runner, "VISE 0.9.5".into(), &old_plan).unwrap();
+        fs::write(engine.join("ViceHook.dll"), b"official hook").unwrap();
+        let plan = dependencies::merged_vise_plan(&vise, &hook, Some(&runner)).unwrap();
+        assert_eq!(plan.len(), 2);
+        let target = dependency_target(&runner, Dependency::Vise, &plan).unwrap().unwrap();
+        fs::create_dir_all(engine.join("mods")).unwrap();
+        fs::write(engine.join("mods/ViceHook.dll"), b"second hook").unwrap();
+        assert!(library::update_merged_vise(&runner, &target.id, "VISE merge".into(), &plan, vise.identity()).is_err());
+        fs::remove_file(engine.join("mods/ViceHook.dll")).unwrap();
+        library::update_merged_vise(&runner, &target.id, "VISE merge".into(), &plan, vise.identity()).unwrap();
+        fs::write(engine.join("vise.ini"), b"preserved settings").unwrap();
+        assert_eq!(fs::read(engine.join("ViceHook.dll")).unwrap(), b"official hook");
+        assert!(!engine.join("ViceMenu.asi").exists());
+        assert!(!engine.join("ViceMenu.ini").exists());
+        let rows = library::inspect(&runner).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].status, Status::Enabled);
+        assert_eq!(fs::read(engine.join("vise.ini")).unwrap(), b"preserved settings");
+    }
+
+    #[test]
+    fn vise_update_preserves_profiles_outside_its_record() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = sandbox.path().join("engine");
+        fs::create_dir_all(root.join("profiles")).unwrap();
+        fs::write(root.join("vodka.exe"), []).unwrap();
+        let runner = Runner::open(&root).unwrap();
+        let core = sandbox.path().join("vise_core.dll");
+        fs::write(&core, b"old").unwrap();
+        library::import(&runner, "VISE 0.9.0".into(), &[File {
+            from: core,
+            to: "vise_core.dll".into(),
+        }]).unwrap();
+
+        let bundle = sandbox.path().join("VISE");
+        fs::create_dir_all(bundle.join("profiles")).unwrap();
+        fs::write(bundle.join("vise_core.dll"), b"new").unwrap();
+        for profile in ["profiles/1.0.2.1.json", "profiles/natives.1.0.2.1.json"] {
+            fs::write(root.join(profile), b"{\"existing\":true}").unwrap();
+            fs::write(bundle.join(profile), b"{}").unwrap();
+        }
+        let package = Package::open(&bundle).unwrap();
+        let plan = Dependency::Vise.plan(&package, Some(&runner)).unwrap();
+        let update = dependency_target(&runner, Dependency::Vise, &plan).unwrap().unwrap();
+        let preview = Preview::new(package, Some(&runner), Some((Dependency::Vise, bundle)), Some(update));
+        assert!(preview.review.blocked.is_empty(), "{:?}", preview.review.blocked);
+        assert_eq!(preview.loader_skips.len(), 2);
+        assert!(preview.plan.unwrap().iter().all(|file| !file.to.starts_with("profiles")));
+    }
 
     #[test]
     fn vise_bundle_installed_over_the_vicehook_registration() {
@@ -2767,8 +3033,12 @@ impl eframe::App for App {
         self.maybe_check_update(&ui.ctx().clone());
         if let Some(rx) = &self.update_worker {
             match rx.try_recv() {
-                Ok(result) => {
+                Ok((result, releases)) => {
                     self.update_worker = None;
+                    for release in releases {
+                        self.official_releases.retain(|entry| entry.dependency != release.dependency);
+                        self.official_releases.push(release);
+                    }
                     match result {
                         Ok(info) => self.update_info = Some(info),
                         Err(_) => {}
