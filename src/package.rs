@@ -161,6 +161,8 @@ struct ContentEntry {
     destinos: String,
     dependencias: String,
     conflitos: String,
+    #[serde(default)]
+    triagem: String,
 }
 
 static CONTENT: std::sync::LazyLock<Vec<ContentEntry>> = std::sync::LazyLock::new(|| {
@@ -299,7 +301,9 @@ pub fn catalog_by_content(
             dependencias: entry.dependencias.clone(),
             conflitos: entry.conflitos.clone(),
             destinos: entry.destinos.clone(),
-            triagem: if entry.destinos.to_lowercase().contains("não se aplica")
+            triagem: if !entry.triagem.is_empty() {
+                entry.triagem.clone()
+            } else if entry.destinos.to_lowercase().contains("não se aplica")
                 || entry.destinos.to_lowercase().contains("nao se aplica")
             {
                 "save_midia".into()
@@ -312,7 +316,7 @@ pub fn catalog_by_content(
     ))
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct File {
     pub from: PathBuf,
     pub to: PathBuf,
@@ -1006,6 +1010,19 @@ impl Package {
         );
         result.sort_by(|a, b| a.to.cmp(&b.to));
         Ok(result)
+    }
+
+    /// Plano com a família do loader escolhida explicitamente:
+    /// - `Vise`: `.asi` em `plugins/`, `.luau` em `scripts/` (o que o
+    ///   `plan(destination, vise = true)` já faz);
+    /// - `ViceHook`: `.asi`/`.dll` em `mods/` (convenção do ViceHook/ViceMenu);
+    ///   `.luau` e `.lua` continuam em `scripts/`/`mods/`.
+    /// Documentos e arquivos de layout já definidos no pacote não se movem.
+    pub fn plan_for(&self, destination: Destination, family: Option<crate::loader::Family>) -> Result<Vec<File>> {
+        // `plan(.., vise = true)` já usa `plugins/` para nativos (.asi/.dll) e
+        // `scripts/` para `.luau` (convenção VISE); `vise = false` usa `mods/`
+        // (ViceHook). O destino explícito do usuário continua vencendo os dois.
+        self.plan(destination, family == Some(crate::loader::Family::Vise))
     }
 }
 

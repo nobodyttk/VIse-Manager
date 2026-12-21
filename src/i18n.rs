@@ -63,16 +63,75 @@ pub fn set_lang(lang: Lang) {
 ///
 /// As chaves são exatamente as frases-fonte em português. Frases ausentes da
 /// tabela voltam iguais (é o caso de nomes de mods, caminhos e textos externos).
+/// Mensagens compostas por cadeia de erros (`{err:#}` do anyhow junta os
+/// contextos com ": ") são traduzidas pedaço a pedaço quando o texto inteiro
+/// não casa (ex.: "Backup preservado em C:\…: Feche o jogo antes de …").
 pub fn t(s: &str) -> String {
     if lang() == Lang::En {
-        if let Some(en) = lookup(s) {
-            return en.to_owned();
+        if let Some(en) = translate_one(s) {
+            return en;
         }
-        if let Some(en) = match_template(s) {
+        if let Some(en) = match_chain(s) {
             return en;
         }
     }
     s.to_owned()
+}
+
+/// Uma frase: dicionário exato, modelo com `{}` ou "frase (detalhe)".
+fn translate_one(s: &str) -> Option<String> {
+    if let Some(en) = lookup(s) {
+        return Some(en.to_owned());
+    }
+    if let Some(en) = match_template(s) {
+        return Some(en);
+    }
+    translate_group(s)
+}
+
+/// Cadeia ": " (contexto do anyhow): traduz cada segmento que reconhecer.
+fn match_chain(s: &str) -> Option<String> {
+    if !s.contains(": ") {
+        return None;
+    }
+    let mut changed = false;
+    let out: Vec<String> = s
+        .split(": ")
+        .map(|part| match translate_one(part) {
+            Some(en) => {
+                changed = true;
+                en
+            }
+            None => part.to_owned(),
+        })
+        .collect();
+    changed.then(|| out.join(": "))
+}
+
+/// Texto entre parênteses no fim de uma frase-modelo: "Frase PT (detalhe)."
+/// Traduz a parte de fora e os pedaços do detalhe ("rótulo: erro; …").
+fn translate_group(s: &str) -> Option<String> {
+    let open = s.rfind(" (")?;
+    let rest = &s[open + 2..];
+    let inside = rest.strip_suffix(").")?;
+    let mut changed = false;
+    let inside: Vec<String> = inside
+        .split("; ")
+        .map(|part| match translate_one(part) {
+            Some(en) => {
+                changed = true;
+                en
+            }
+            None => part.to_owned(),
+        })
+        .collect();
+    let outside = &s[..open];
+    let head = translate_one(outside);
+    if head.is_none() && !changed {
+        return None;
+    }
+    let head = head.unwrap_or_else(|| outside.to_owned());
+    Some(format!("{head} ({}).", inside.join("; ")))
 }
 
 /// Traduz textos livres de fichas do catálogo (dados do site em PT).
@@ -183,7 +242,18 @@ fn match_template(s: &str) -> Option<String> {
         for (i, part) in en.split("{}").enumerate() {
             out.push_str(part);
             if let Some(cap) = captures.get(i) {
-                out.push_str(cap);
+                // Captura pode conter uma cadeia de erro ("contexto: erro"); traduz
+                // os pedaços reconhecíveis. A guarda de tamanho evita laço infinito
+                // com modelos degenerados ("{}" sozinho).
+                let cap = if cap.len() < s.len() {
+                    match translate_one(cap) {
+                        Some(en) => en,
+                        None => match_chain(cap).unwrap_or_else(|| (*cap).to_owned()),
+                    }
+                } else {
+                    (*cap).to_owned()
+                };
+                out.push_str(&cap);
             }
         }
         return Some(out);
@@ -249,6 +319,56 @@ mod tests {
     fn unknown_text_passes_unchanged() {
         assert_eq!(t("nome de um mod qualquer"), "nome de um mod qualquer");
     }
+
+    #[test]
+    fn game_closed_message_is_translated() {
+        set_lang(Lang::En);
+        assert_eq!(
+            t("Feche o jogo antes de alterar os mods desta instalação."),
+            "Close the game before changing the mods in this installation."
+        );
+    }
+
+    #[test]
+    fn composed_error_chain_translates_each_piece() {
+        set_lang(Lang::En);
+        let chain = "Backup preservado em C:\\backup: Feche o jogo antes de alterar os mods desta instalação.";
+        assert_eq!(
+            t(chain),
+            "Backup kept at C:\\backup: Close the game before changing the mods in this installation."
+        );
+        // Contexto + causa genérica: modelo inteiro casou e a causa desconhecida fica.
+        assert_eq!(
+            t("Não foi possível mover C:\\x: O sistema não pôde encontrar o arquivo."),
+            "Could not move C:\\x: O sistema não pôde encontrar o arquivo."
+        );
+    }
+
+    #[test]
+    fn error_group_translates_head_and_parts() {
+        set_lang(Lang::En);
+        let msg = "Não foi possível abrir C:\\x\\README.md (Notepad: erro A; associação padrão: erro B; Abrir com: erro C).";
+        assert_eq!(
+            t(msg),
+            "Could not open C:\\x\\README.md (Notepad: erro A; default association: erro B; Open with: erro C)."
+        );
+    }
+
+    #[test]
+    fn translated_phrases_cover_main_messages() {
+        set_lang(Lang::En);
+        let cases = [
+            ("Lista de mods salva em C:\\x.md", "Mod list saved to C:\\x.md"),
+            ("MUDANÇAS (3)", "CHANGES (3)"),
+            ("Pasta da engine completa", "Full engine folder"),
+            ("Feche o jogo antes de criar um snapshot.", "Close the game before creating a snapshot."),
+            ("Não foi possível iniciar o jogo.exe", "Could not start o jogo.exe"),
+            ("Endereço não permitido: https://x", "Address not allowed: https://x"),
+        ];
+        for (pt, en) in cases {
+            assert_eq!(t(pt), en, "{pt}");
+        }
+    }
 }
 
 /// Tabela português → inglês. Mantida em ordem lógica (navegação, biblioteca,
@@ -280,6 +400,8 @@ static TABLE: &[(&str, &str)] = &[
     ("SOMENTE LEITURA", "READ-ONLY"),
     ("O CONTRATADO", "THE CONTRACTOR"),
     ("GERENCIAR O CONTRATADO", "MANAGE THE CONTRACTOR"),
+    ("GERENCIAR MOD", "MANAGE MOD"),
+    ("O mod agora pode ser ativado ou desativado aqui.", "You can now enable or disable this mod here."),
     (
         "Selecione um mod na lista para ver arquivos, dependências e ações.",
         "Select a mod in the list to see files, dependencies and actions.",
@@ -452,6 +574,105 @@ static TABLE: &[(&str, &str)] = &[
         "Ficha {} é um addon/plugin Kerosene, mas Kerosene.asi não foi encontrado em mods nem plugins.",
         "Entry {} is a Kerosene add-on/plugin, but Kerosene.asi was not found in mods or plugins.",
     ),
+    // Carregador do mod (VISE ou ViceHook) na revisão da importação.
+    (
+        "CARREGADOR DO MOD (VISE OU VICEHOOK)",
+        "MOD LOADER (VISE OR VICEHOOK)",
+    ),
+    (
+        "VISE — .asi em plugins/ e .luau em scripts/ (carrega ViceHook/SHVI com a ponte)",
+        "VISE — .asi in plugins/ and .luau in scripts/ (loads ViceHook/SHVI through its bridge)",
+    ),
+    (
+        "ViceHook — .asi/.dll em mods/ (com ViceMenu.asi ou Kerosene)",
+        "ViceHook — .asi/.dll in mods/ (with ViceMenu.asi or Kerosene)",
+    ),
+    (
+        "Deixar a pasta automática (planos do pacote)",
+        "Keep the automatic folder (package layout)",
+    ),
+    ("Carregador deste mod: {} — {}", "This mod's loader: {} — {}"),
+    (
+        "Carregador deste mod: não identificado (VISE ou ViceHook).",
+        "This mod's loader: not identified (VISE or ViceHook).",
+    ),
+    (
+        "Carregador do mod detectado: {} — .asi em {}, .luau em {}, .lua em mods/scripts/<mod>/",
+        "Detected mod loader: {} — .asi in {}, .luau in {}, .lua in mods/scripts/<mod>/",
+    ),
+    (
+        "Carregador do mod detectado: {} — {} arquivo(s) fora da pasta convencional (ex.: {} deveria ir para {})",
+        "Detected mod loader: {} — {} file(s) outside the conventional folder (e.g.: {} should go to {})",
+    ),
+    (
+        "Arquivo fora da pasta do {}: {} deveria ficar em {}",
+        "File outside the {} folder: {} should be in {}",
+    ),
+    (
+        "Este mod é do VISE, mas a instalação tem apenas ViceHook. O VISE carrega plugins .asi do ViceHook, mas confirme se o VISE precisa ser instalado.",
+        "This is a VISE mod, but the installation only has ViceHook. VISE loads ViceHook .asi plugins, but check whether VISE needs to be installed.",
+    ),
+    (
+        "Este mod é do ViceHook, mas a instalação tem apenas VISE. O ViceHook.dll + ViceMenu.asi podem ser necessários na pasta mods/.",
+        "This is a ViceHook mod, but the installation only has VISE. ViceHook.dll + ViceMenu.asi may be needed in the mods/ folder.",
+    ),
+    (
+        "O carregador do mod (logo abaixo) define a pasta padrão (VISE: plugins/; ViceHook: mods/). Este combo força uma pasta única para os arquivos sem pasta.",
+        "The mod loader (just below) sets the default folder (VISE: plugins/; ViceHook: mods/). This combo forces a single folder for files without a folder.",
+    ),
+    ("Carregador do mod detectado", "Detected mod loader"),
+    ("Arquivos sem pasta: {}", "Files without a folder: {}"),
+    (
+        "O texto de instalação cita ViceHook/ViceMenu/Kerosene.",
+        "The installation text mentions ViceHook/ViceMenu/Kerosene.",
+    ),
+    ("O texto de instalação cita VISE.", "The installation text mentions VISE."),
+    (
+        "O texto manda copiar para a pasta 'plugins' (VISE).",
+        "The text tells you to copy to the 'plugins' folder (VISE).",
+    ),
+    (
+        "O texto manda copiar para a pasta 'mods' (ViceHook).",
+        "The text tells you to copy to the 'mods' folder (ViceHook).",
+    ),
+    (
+        "O texto manda copiar para a pasta 'scripts' (Luau do VISE).",
+        "The text tells you to copy to the 'scripts' folder (VISE Luau).",
+    ),
+    (
+        "O pacote traz arquivos do núcleo do VISE (vise_core.dll/VISE Luau).",
+        "The package contains VISE core files (vise_core.dll/VISE Luau).",
+    ),
+    (
+        "O pacote traz arquivos do ViceHook (ViceHook.dll/ViceMenu.asi).",
+        "The package contains ViceHook files (ViceHook.dll/ViceMenu.asi).",
+    ),
+    (
+        "O pacote traz Kerosene.asi (o menu do ViceHook).",
+        "The package contains Kerosene.asi (the ViceHook menu).",
+    ),
+    ("O pacote já vem com pasta 'plugins/' (VISE).", "The package already has a 'plugins/' folder (VISE)."),
+    ("O pacote já vem com pasta 'mods/' (ViceHook).", "The package already has a 'mods/' folder (ViceHook)."),
+    (
+        "O pacote já vem com pasta 'scripts/' para .lua (mods Lua do ViceMenu).",
+        "The package already has a 'scripts/' folder for .lua (ViceMenu Lua mods).",
+    ),
+    (
+        "O pacote já vem com pasta 'scripts/' para .luau (VISE).",
+        "The package already has a 'scripts/' folder for .luau (VISE).",
+    ),
+    ("O nome do pacote cita VISE.", "The package name mentions VISE."),
+    (
+        "O nome do pacote cita ViceHook/ViceMenu/Kerosene.",
+        "The package name mentions ViceHook/ViceMenu/Kerosene.",
+    ),
+    ("A ficha do catálogo declara VISE.", "The catalog entry declares VISE."),
+    (
+        "A ficha do catálogo declara ViceHook/Kerosene.",
+        "The catalog entry declares ViceHook/Kerosene.",
+    ),
+    ("A instalação tem VISE ativo.", "The installation has VISE active."),
+    ("A instalação tem ViceHook ativo.", "The installation has ViceHook active."),
     ("CANCELAR", "CANCEL"),
     (
         "Selecione ZIP, 7Z, RAR, TAR ou uma pasta.",
@@ -726,6 +947,93 @@ static TABLE: &[(&str, &str)] = &[
     ("Aponte a pasta da instalação (Larp More Better, Vodka, Tequila, Victory, Darner, Clancy…) em TROCAR INSTALAÇÃO.", "Point to the installation folder (Larp More Better, Vodka, Tequila, Victory, Darner, Clancy…) via CHANGE INSTALLATION."),
     ("O executável do jogo (game_scarlett_master.exe) não foi encontrado. Coloque a pasta do jogo ao lado da instalação ou abra o launcher da engine uma vez para salvar o caminho.", "The game executable (game_scarlett_master.exe) was not found. Put the game folder next to the installation or open the engine launcher once to save the path."),
     ("O jogo (game_scarlett_master.exe) não foi encontrado nas pastas conhecidas; coloque a pasta do jogo ao lado da instalação ou abra o launcher da engine uma vez.", "The game (game_scarlett_master.exe) was not found in the known folders; put the game folder next to the installation or open the engine launcher once."),
+    // Backups / snapshots
+    ("BACKUPS", "BACKUPS"),
+    ("SNAPSHOTS DA INSTALAÇÃO", "INSTALLATION SNAPSHOTS"),
+    ("SEM BACKUPS", "NO BACKUPS"),
+    ("CRIAR SNAPSHOT", "CREATE SNAPSHOT"),
+    ("EXCLUIR SNAPSHOT", "DELETE SNAPSHOT"),
+    ("Fechar aviso", "Dismiss notice"),
+    ("Excluir permanentemente o snapshot {}?", "Permanently delete snapshot {}?"),
+    ("Snapshot excluído: {}", "Snapshot deleted: {}"),
+    ("RESTAURAR", "RESTORE"),
+    ("COMPARAR", "COMPARE"),
+    ("ESCOLHIDO", "SELECTED"),
+    ("PASTA DOS SNAPSHOTS", "SNAPSHOTS FOLDER"),
+    ("IGUAL AO SNAPSHOT", "SAME AS SNAPSHOT"),
+    ("Criar snapshot", "Create snapshot"),
+    ("O que guardar neste snapshot?", "What should this snapshot keep?"),
+    ("Mods + Configs: guarda .vice-mods, pastas de mods e configs do loader.", "Mods + Configs: keeps .vice-mods, mod folders and loader configs."),
+    ("Pasta completa: copia a pasta da engine sem logs, cache e backups.", "Full folder: copies the engine folder without logs, cache and backups."),
+    ("Pasta completa", "Full folder"),
+    ("Cancelar", "Cancel"),
+    ("Clique em RESTAURAR de novo para confirmar. O estado atual será guardado em rollback-* antes de sobrescrever.", "Click RESTORE again to confirm. The current state will be saved to rollback-* before being overwritten."),
+    ("O snapshot guarda .vice-mods, pastas de mods e configs do loader; o completo copia a pasta da engine sem logs, cache e backups.", "The snapshot keeps .vice-mods, mod folders and loader configs; the full one copies the engine folder without logs, cache and backups."),
+    ("Escolha um snapshot para ver o que mudou desde ele.", "Pick a snapshot to see what changed since it."),
+    ("Crie um snapshot antes de mexer nos mods: dá para voltar tudo com um clique.", "Create a snapshot before changing mods: you can roll everything back in one click."),
+    ("Selecione a instalação para criar snapshots dos mods.", "Select the installation to create mod snapshots."),
+    // Exportação
+    ("EXPORTAR", "EXPORT"),
+    ("Exportar lista de mods", "Export mod list"),
+    ("Salvar lista de mods (.json)", "Save mod list (.json)"),
+    ("Salvar lista de mods (.md)", "Save mod list (.md)"),
+    ("Salvar lista de mods (.txt)", "Save mod list (.txt)"),
+    ("Texto", "Text"),
+    ("JSON (.json)", "JSON (.json)"),
+    ("Markdown (.md)", "Markdown (.md)"),
+    ("Texto (.txt)", "Text (.txt)"),
+    ("Mods + Configs", "Mods + Configs"),
+    // Mensagens de snapshot, avisos e erros que apareciam só em português.
+    ("Pasta da engine completa", "Full engine folder"),
+    ("Novo: {}", "New: {}"),
+    ("Alterado: {}", "Changed: {}"),
+    ("Removido: {}", "Removed: {}"),
+    ("Feche o jogo antes de criar um snapshot.", "Close the game before creating a snapshot."),
+    ("Feche o jogo antes de restaurar um snapshot.", "Close the game before restoring a snapshot."),
+    ("Não foi possível copiar {}", "Could not copy {}"),
+    ("Identificador inválido.", "Invalid identifier."),
+    ("Snapshot não encontrado: {}", "Snapshot not found: {}"),
+    ("Não foi possível guardar {}", "Could not save {}"),
+    ("Arquivo ausente no snapshot: {}", "File missing from the snapshot: {}"),
+    ("Não foi possível substituir {}", "Could not replace {}"),
+    ("Não foi possível restaurar {}", "Could not restore {}"),
+    ("Lista de mods salva em {}", "Mod list saved to {}"),
+    ("{} arquivos · {} · {}", "{} files · {} · {}"),
+    ("vazio", "empty"),
+    ("Última restauração: estado anterior guardado em {}", "Last restore: previous state kept at {}"),
+    ("MUDANÇAS ({})", "CHANGES ({})"),
+    ("Snapshot criado: {} arquivos ({})", "Snapshot created: {} files ({})"),
+    ("Snapshot restaurado. Estado anterior em {}", "Snapshot restored. Previous state at {}"),
+    ("O Contratado agora pode ser ativado ou desativado aqui.", "The Contractor can now be enabled or disabled here."),
+    ("Mais de um registro possui esta dependência. Resolva os registros antes de substituir.", "More than one record has this dependency. Resolve the records before replacing."),
+    ("Backup preservado em {}", "Backup kept at {}"),
+    ("Selecione a pasta com larp.exe, vodka.exe, tequila.exe, victory.exe, darner.exe, clancy.exe ou a pasta que contém bin.", "Select the folder with larp.exe, vodka.exe, tequila.exe, victory.exe, darner.exe, clancy.exe or the folder that contains bin."),
+    ("{} (cópia em {} caminhos)", "{} (copy in {} paths)"),
+    ("Executável do jogo não encontrado.", "Game executable not found."),
+    ("Não foi possível iniciar {}", "Could not start {}"),
+    ("{}. Alguns arquivos ficaram pendentes; atualize a lista e tente novamente.", "{}. Some files were left pending; refresh the list and try again."),
+    ("Nome do backup inválido", "Invalid backup name"),
+    ("Arquivo de backup é um link.", "Backup file is a link."),
+    ("Pasta de backup inválida", "Invalid backup folder"),
+    ("Registro contém link.", "Record contains a link."),
+    ("Registro sem id", "Record without id"),
+    ("Destino sem pasta.", "Destination has no folder."),
+    ("Endereço de atualização inválido: {}", "Invalid update address: {}"),
+    ("Página de release inesperada: {}", "Unexpected release page: {}"),
+    ("Endereço não permitido: {}", "Address not allowed: {}"),
+    ("Não foi possível abrir o navegador.", "Could not open the browser."),
+    ("O navegador não aceitou o endereço.", "The browser did not accept the address."),
+    ("O documento de instruções não está mais disponível neste pacote.", "The instructions document is no longer available in this package."),
+    ("Notepad: {}", "Notepad: {}"),
+    ("associação padrão: {}", "default association: {}"),
+    ("Abrir com: {}", "Open with: {}"),
+    ("Não foi possível abrir {}", "Could not open {}"),
+    ("Arquivo não é um documento de texto: {}", "File is not a text document: {}"),
+    ("Notepad não disponível fora do Windows", "Notepad not available outside Windows"),
+    ("Abrir com não disponível fora do Windows", "Open with not available outside Windows"),
+    ("ShellExecuteW retornou {} para {}", "ShellExecuteW returned {} for {}"),
+    ("ShellExecuteW indisponível fora do Windows", "ShellExecuteW unavailable outside Windows"),
+    ("Associação padrão indisponível fora do Windows", "Default association unavailable outside Windows"),
 ];
 
 

@@ -16,6 +16,10 @@ Contributions are welcome. Feel free to open a pull request with improvements, c
 - Enable and disable managed mods while checking for external changes.
 - Download selected official dependencies with SHA-256 verification.
 - Launch supported runners and review diagnostic information.
+- Back up mods and loader configs as snapshots, compare a snapshot with the current state, and restore it with a pre-restore rollback.
+- Detect whether an imported mod is made for VISE (`.asi` in `plugins/`, `.luau` in `scripts/`) or ViceHook (`.asi`/`.dll` in `mods/` next to `ViceHook.dll`, Lua mods in `mods/scripts/<mod>/`) from the README/installation text, the package layout, the ZIP name and the catalog entry; the install preview shows the clues, lets you switch the loader family, routes loose files to the matching folder and warns about files outside the conventional folder.
+- Export the installed mod list as Markdown, JSON or plain text, and flag runtime files shared by more than one active mod.
+- Suggest the install destination and loader (VISE or ViceHook) from the catalog entry (matched by the package's file names, no hash required) and from the author's instructions; the destination and loader controls always stay editable.
 
 Compatibility depends on the mod, runner and game version. The built-in catalog identifies some packages by their exact hash. Other versions and unknown packages require review of the author's instructions. Console packages, save editors and external tools may require separate workflows.
 

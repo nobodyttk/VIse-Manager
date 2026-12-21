@@ -5,7 +5,9 @@ mod dependencies;
 mod diagnostics;
 mod i18n;
 mod library;
+mod loader;
 mod logs;
+mod snapshot;
 mod notes;
 mod opener;
 mod package;
@@ -158,6 +160,19 @@ struct Preview {
     /// Arquivos ignorados por já serem do carregador instalado (path, dono).
     loader_skips: Vec<(PathBuf, String)>,
     replace_loader: bool,
+    /// Família do carregador escolhida na revisão (detectada ou manual).
+    family: Option<loader::Family>,
+    /// Detecção automática (família + pistas) para exibir na revisão.
+    detection: loader::Detection,
+}
+
+/// Rótulo do que cada escolha de família faz com os arquivos sem pasta.
+fn family_choice_label(family: Option<loader::Family>) -> String {
+    match family {
+        Some(loader::Family::Vise) => tr!("VISE — .asi em plugins/ e .luau em scripts/ (carrega ViceHook/SHVI com a ponte)"),
+        Some(loader::Family::ViceHook) => tr!("ViceHook — .asi/.dll em mods/ (com ViceMenu.asi ou Kerosene)"),
+        None => tr!("Deixar a pasta automática (planos do pacote)"),
+    }
 }
 
 /// Mod gerenciado identificado como o mesmo pacote que está sendo importado.
@@ -214,6 +229,25 @@ fn push_loader_skips(review: &mut compat::Review, skips: &[(PathBuf, String)]) {
     }
 }
 
+/// Traduz a coluna `destinos` da ficha do catálogo no destino sugerido pelo combo
+/// (sugestão; o usuário pode escolher outro no combo).
+fn catalog_destination(entry: &package::CatalogEntry) -> Option<package::Destination> {
+    let dest = entry.destinos.to_lowercase();
+    if dest.contains("plugins") {
+        Some(package::Destination::Plugins)
+    } else if dest.contains("pasta mods")
+        || dest.contains("mods/")
+        || dest.contains("mods\\")
+        || dest.contains("vicemenu")
+    {
+        Some(package::Destination::Mods)
+    } else if dest.contains("scripts") {
+        Some(package::Destination::Scripts)
+    } else {
+        None
+    }
+}
+
 impl Preview {
     fn new(
         package: Package,
@@ -236,29 +270,15 @@ impl Preview {
         let mut review = Self::review(runner, &plan, &package, update_of.as_ref());
         push_loader_skips(&mut review, &loader_skips);
         // Destino indicado pela ficha do catálogo (quando o pacote é conhecido).
-        if let Some(entry) = &package.catalog {
-            let dest = entry.destinos.to_lowercase();
-            let catalog_dest = if dest.contains("plugins") {
-                Some("PLUGINS")
-            } else if dest.contains("pasta mods")
-                || dest.contains("mods/")
-                || dest.contains("mods\\")
-                || dest.contains("vicemenu")
-            {
-                Some("MODS")
-            } else if dest.contains("scripts") {
-                Some("SCRIPTS")
-            } else {
-                None
-            };
-            if let Some(forced) = catalog_dest
-                && plan.as_ref().is_ok_and(|p| p.iter().any(|f| !package::is_document(&f.to)))
-            {
-                review.warnings.push(tr!(
-                    "Destino indicado pela ficha {}: {} (sugestão).",
-                    entry.id, forced
-                ));
-            }
+        if let Some(entry) = &package.catalog
+            && let Some(forced) = catalog_destination(entry)
+            && plan.as_ref().is_ok_and(|p| p.iter().any(|f| !package::is_document(&f.to)))
+        {
+            review.warnings.push(tr!(
+                "Destino indicado pela ficha {}: {} (sugestão).",
+                entry.id,
+                i18n::t(forced.label()).to_uppercase()
+            ));
         }
         if dependency.as_ref().is_some_and(|(dep, _)| dep.is_vicehook())
             && let Some(runner) = runner
@@ -271,6 +291,20 @@ impl Preview {
         }
         // README/INSTALL do pacote: usa o texto de instalação antes de qualquer palpite.
         let (package_notes, package_source) = notes::from_package(&package, has_vise);
+        // Família do carregador (VISE ou ViceHook): detecta pelo texto, pelos
+        // arquivos e pela ficha. Só altera o plano de "arquivos sem pasta" no
+        // `recompute`; aqui fica a pista para a revisão.
+        let (runner_vise, runner_hook) = runner.map(loader::installed).unwrap_or((false, false));
+        let plan_paths: Vec<PathBuf> = plan.as_ref().map(|p| p.iter().map(|f| f.to.clone()).collect()).unwrap_or_default();
+        let detection = loader::detect(&loader::Signals {
+            text: &package_notes.text,
+            files: &plan_paths,
+            package_name: &package.name,
+            catalog_deps: loader::catalog_deps(&package),
+            runner_vise,
+            runner_vicehook: runner_hook,
+        });
+        let family = detection.family;
         let name = dependency
             .as_ref()
             .map(|(release, _)| release.label().to_owned())
@@ -292,17 +326,32 @@ impl Preview {
             update_of,
             loader_skips,
             replace_loader: false,
+            family,
+            detection,
         };
-        preview.publish_destination_hint();
+        // A família detectada decide o destino dos "arquivos sem pasta" (ex.:
+        // `.asi` solto em mods/ ou plugins/) já na primeira abertura.
+        preview.recompute(runner, has_vise);
         preview
     }
 
+    /// Destino sugerido pela ficha do catálogo (texto da coluna `destinos`), só
+    /// como sugestão: o combo de destino continua editável.
+    fn suggested_destination(&self) -> Option<package::Destination> {
+        if let Some(destination) = self.notes.destination {
+            return Some(destination);
+        }
+        let entry = self.package.catalog.as_ref()?;
+        catalog_destination(entry)
+    }
+
     /// Recalcula plano e revisão para o destino atual (e o carregador instalado).
-    fn recompute(&mut self, runner: Option<&Runner>, vise: bool) {
+    fn recompute(&mut self, runner: Option<&Runner>, _vise: bool) {
         library::set_loader_replacement(self.replace_loader);
+        let family = if self.dependency.is_some() { None } else { self.family };
         let plan = match self.dependency.as_ref() {
             Some((dep, _)) => dep.plan(&self.package, runner),
-            None => self.package.plan(self.destination, vise),
+            None => self.package.plan_for(self.destination, family),
         };
         let (plan, config_skips) = if self.update_of.is_none() || self.replace_loader { preserve_loader_configs(runner, plan) } else { (plan, Vec::new()) };
         let (plan, mut skips) = if self.dependency.is_some() { (plan, Vec::new()) } else { prune_loader_files(
@@ -318,8 +367,13 @@ impl Preview {
 
     /// Coloca no review a sugestão de destino atual (texto colado > README do pacote).
     fn publish_destination_hint(&mut self) {
+        const FAMILY_PREFIX: &str = "Carregador do mod detectado";
+        const FAMILY_PREFIX_EN: &str = "Detected mod loader";
         self.review.warnings.retain(|w| {
-            !w.starts_with("Destino do mod (") && !w.starts_with("Mod destination (")
+            !w.starts_with("Destino do mod (")
+                && !w.starts_with("Mod destination (")
+                && !w.starts_with(FAMILY_PREFIX)
+                && !w.starts_with(FAMILY_PREFIX_EN)
         });
         if let Some(reason) = &self.notes.reason {
             let source = match &self.notes_source {
@@ -330,6 +384,80 @@ impl Preview {
                 .warnings
                 .push(tr!("Destino do mod ({}): {}", source, i18n::t(reason)));
         }
+        // Família do carregador: linha curta na revisão + dica das pastas.
+        if let Some(family) = self.family {
+            let mut text = tr!(
+                "Carregador do mod detectado: {} — .asi em {}, .luau em {}, .lua em mods/scripts/<mod>/",
+                family.label(),
+                if family == loader::Family::Vise { "plugins/" } else { "mods/" },
+                "scripts/"
+            );
+            let mut shown = false;
+            if let Ok(plan) = &self.plan {
+                let paths: Vec<PathBuf> = plan.iter().map(|f| f.to.clone()).collect();
+                let misplaced = loader::misplaced(&paths, family);
+                if !misplaced.is_empty() {
+                    let first = &misplaced[0];
+                    text = tr!(
+                        "Carregador do mod detectado: {} — {} arquivo(s) fora da pasta convencional (ex.: {} deveria ir para {})",
+                        family.label(),
+                        misplaced.len(),
+                        display_path(&first.path),
+                        first.expected
+                    );
+                    shown = true;
+                }
+            }
+            if !shown {
+                // Sem arquivos fora da convenção: o plano já segue a pasta certa;
+                // a linha só informa o carregador e as pastas usadas.
+            }
+            self.review.warnings.push(text);
+        }
+    }
+
+    /// Família ativa na revisão (manual ou detectada) e as pistas da detecção.
+    fn family_lines(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        match self.family {
+            Some(family) => lines.push(tr!(
+                "Carregador deste mod: {} — {}",
+                family.label(),
+                family_choice_label(Some(family))
+            )),
+            None => lines.push(tr!("Carregador deste mod: não identificado (VISE ou ViceHook).")),
+        }
+        for reason in self.detection.reasons.iter().take(4) {
+            lines.push(format!("· {}", i18n::t(reason)));
+        }
+        if let Ok(plan) = &self.plan
+            && let Some(family) = self.family
+        {
+            let paths: Vec<PathBuf> = plan.iter().map(|f| f.to.clone()).collect();
+            let misplaced = loader::misplaced(&paths, family);
+            for m in misplaced.iter().take(6) {
+                lines.push(tr!(
+                    "Arquivo fora da pasta do {}: {} deveria ficar em {}",
+                    family.label(),
+                    display_path(&m.path),
+                    m.expected
+                ));
+            }
+            // Pasta de destino dos arquivos sem pasta (raiz do pacote) segundo a família.
+            let loose: Vec<String> = paths
+                .iter()
+                .filter(|p| p.iter().count() == 1)
+                .filter_map(|p| {
+                    let destination = loader::loose_destination(p, family)?;
+                    Some(format!("{} → {}/", p.to_string_lossy(), destination.label()))
+                })
+                .take(4)
+                .collect();
+            if !loose.is_empty() {
+                lines.push(tr!("Arquivos sem pasta: {}", loose.join(", ")));
+            }
+        }
+        lines
     }
 
     /// Aplica (ou remove, se o texto ficar vazio) a sugestão do texto de instalação.
@@ -353,6 +481,31 @@ impl Preview {
             self.notes_source = None;
         }
         self.publish_destination_hint();
+    }
+
+    /// Re-detecta a família com o texto de instalação atual (READMe ou caixa
+    /// colada). Só troca a família se o texto apontar claramente para a outra.
+    fn redetect_family(&mut self, runner: Option<&Runner>) {
+        let (runner_vise, runner_hook) = runner.map(loader::installed).unwrap_or((false, false));
+        let files: Vec<PathBuf> = self
+            .plan
+            .as_ref()
+            .map(|p| p.iter().map(|f| f.to.clone()).collect())
+            .unwrap_or_default();
+        let detection = loader::detect(&loader::Signals {
+            text: &self.notes.text,
+            files: &files,
+            package_name: &self.package.name,
+            catalog_deps: loader::catalog_deps(&self.package),
+            runner_vise,
+            runner_vicehook: runner_hook,
+        });
+        if let Some(family) = detection.family {
+            self.family = Some(family);
+        }
+        if !detection.reasons.is_empty() {
+            self.detection = detection;
+        }
     }
     fn review(runner: Option<&Runner>, plan: &Result<Vec<File>>, package: &Package, update: Option<&UpdateTarget>) -> compat::Review {
         let mut review = match (runner, plan) {
@@ -399,7 +552,8 @@ impl Preview {
                 // ViceHook na pasta mods exige ViceMenu junto (bloqueio até o loader estar completo).
                 let has_hook = (runner.vicehook() && !runner.vice_menu_folders().is_empty())
                     || (in_plan("ViceHook.dll") && in_plan("ViceMenu.asi"));
-                let needs = |k: &str| req.contains(k);
+                // "não precisa de VISE", "VISE opcional", "sem VISE" não contam como exigência.
+                let needs = |k: &str| loader::requires(&req, k);
                 // Save/mídia/console/ferramenta: o texto de dependências descreve o uso do jogo,
                 // não um carregador. Segue só com os avisos (texto da ficha).
                 if mod_like {
@@ -435,6 +589,8 @@ impl Preview {
 enum Finished {
     Package(Box<Preview>),
     Updated(&'static str),
+    /// Mensagem dinâmica (ex.: caminho salvo ou dados do snapshot).
+    Message(String),
 }
 
 /// Ação pendente de confirmação (segundo clique) para ativar, desativar ou excluir.
@@ -470,6 +626,7 @@ struct App {
     worker: Option<Receiver<Result<Finished>>>,
     message: Option<(bool, String)>,
     installed_warnings: Vec<String>,
+    dismissed_warnings: std::collections::HashSet<String>,
     diagnostics: diagnostics::Diagnostics,
     confirm: Option<Confirm>,
     delete_plan: Option<library::DeletionPlan>,
@@ -489,12 +646,26 @@ struct App {
     game_open: bool,
     /// Último instante em que `game_open` foi consultado.
     game_open_at: Option<std::time::Instant>,
+    /// Snapshots guardados da instalação atual.
+    snapshots: Vec<snapshot::Snapshot>,
+    /// Snapshot selecionado na aba BACKUPS.
+    snapshot_pick: Option<String>,
+    /// Diferença (snapshot × estado atual) do snapshot selecionado.
+    snapshot_diff: Option<Result<snapshot::Diff>>,
+    /// Pedido de restauração já armado (primeiro clique); o segundo executa.
+    snapshot_armed: Option<String>,
+    snapshot_delete: Option<String>,
+    /// Painel "Criar snapshot" aberto (escolha entre Mods + Configs e pasta completa).
+    snapshot_chooser: bool,
+    /// Relatório da última restauração (pasta de retrato + texto).
+    snapshot_rollback: Option<(PathBuf, String)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Mods,
     Logs,
+    Backups,
 }
 
 impl App {
@@ -513,6 +684,7 @@ impl App {
             worker: None,
             message: None,
             installed_warnings: Vec::new(),
+            dismissed_warnings: Default::default(),
             diagnostics: diagnostics::Diagnostics::default(),
             confirm: None,
             delete_plan: None,
@@ -526,6 +698,13 @@ impl App {
             update_checked: false,
             game_open: false,
             game_open_at: None,
+            snapshots: Vec::new(),
+            snapshot_pick: None,
+            snapshot_diff: None,
+            snapshot_armed: None,
+            snapshot_delete: None,
+            snapshot_chooser: false,
+            snapshot_rollback: None,
         };
         app.refresh();
         app
@@ -544,6 +723,19 @@ impl App {
                     self.installed_warnings = compat::inventory(runner)
                         .map(|v| v.warnings)
                         .unwrap_or_default();
+                    self.snapshots = snapshot::snapshots(runner);
+                    self.snapshot_rollback = snapshot::last_rollback(runner);
+                    if let Some(pick) = &self.snapshot_pick
+                        && !self.snapshots.iter().any(|s| &s.id == pick)
+                    {
+                        self.snapshot_pick = None;
+                        self.snapshot_diff = None;
+                    }
+                    if let Some(pick) = self.snapshot_pick.clone() {
+                        self.snapshot_diff = Some(snapshot::diff(runner, &pick));
+                    } else {
+                        self.snapshot_diff = None;
+                    }
                     if self.tab == Tab::Logs {
                         self.log_book = logs::LogBook::read(runner);
                     }
@@ -576,6 +768,12 @@ impl App {
                 self.preview = None;
                 self.selected = None;
                 self.rows.clear();
+                self.dismissed_warnings.clear();
+                self.snapshots.clear();
+                self.snapshot_pick = None;
+                self.snapshot_diff = None;
+                self.snapshot_armed = None;
+                self.snapshot_delete = None;
                 self.refresh();
             }
             Err(err) => self.message = Some((true, format!("{err:#}"))),
@@ -645,7 +843,12 @@ impl App {
         match result {
             Ok(Finished::Package(p)) => self.preview = Some(*p),
             Ok(Finished::Updated(message)) => {
-                self.message = Some((false, message.into()));
+                self.message = Some((false, message.to_owned()));
+                self.refresh();
+                self.resume_preview();
+            }
+            Ok(Finished::Message(message)) => {
+                self.message = Some((false, message));
                 self.refresh();
                 self.resume_preview();
             }
@@ -779,6 +982,13 @@ impl App {
                     self.log_pick = None;
                 }
             }
+            ui.add_space(10.0);
+            if ui::tab(ui, "BACKUPS", self.snapshots.len(), self.tab == Tab::Backups).clicked() {
+                self.tab = Tab::Backups;
+                if let Some(runner) = &self.runner {
+                    self.snapshots = snapshot::snapshots(runner);
+                }
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let enabled = self.runner.is_some() && !busy;
                 if ui::button(ui, "ATUALIZAR", ui::Kind::Default, enabled, f32::NAN).clicked() {
@@ -825,6 +1035,20 @@ impl App {
                 if let Some(choice) = release {
                     self.fetch_dependency(ui.ctx(), choice);
                 }
+                let export = ui::button(ui, "EXPORTAR", ui::Kind::Default, enabled, f32::NAN);
+                egui::Popup::menu(&export).show(|ui| {
+                    ui.set_min_width(240.0);
+                    ui.label(tr!("Exportar lista de mods"));
+                    for (label, format) in [
+                        ("Markdown (.md)", "md"),
+                        ("JSON (.json)", "json"),
+                        ("Texto (.txt)", "txt"),
+                    ] {
+                        if ui.button(i18n::t(label)).clicked() {
+                            self.export_mods(ui.ctx(), format);
+                        }
+                    }
+                });
                 if busy {
                     ui.spinner();
                 }
@@ -854,18 +1078,25 @@ impl App {
 
         if let Some((error, message)) = &self.message {
             let color = if *error { theme::DANGER } else { theme::SUCCESS };
-            ui::notice(ui, message, color);
+            if ui::dismissible_notice(ui, message, color) {
+                self.message = None;
+            }
             ui.add_space(6.0);
         }
         self.update_banner(ui);
-        if !self.installed_warnings.is_empty() {
-            ui::section(ui, &tr!("CONFLITOS NA BIBLIOTECA ({})", self.installed_warnings.len()));
+        let visible_warnings: Vec<_> = self.installed_warnings.iter()
+            .filter(|warning| !self.dismissed_warnings.contains(*warning))
+            .collect();
+        if !visible_warnings.is_empty() {
+            ui::section(ui, &tr!("CONFLITOS NA BIBLIOTECA ({})", visible_warnings.len()));
             egui::ScrollArea::vertical()
                 .id_salt("installed-warnings")
                 .max_height(110.0)
                 .show(ui, |ui| {
-                    for warning in &self.installed_warnings {
-                        ui::notice(ui, warning, theme::WARNING);
+                    for warning in visible_warnings {
+                        if ui::dismissible_notice(ui, warning, theme::WARNING) {
+                            self.dismissed_warnings.insert(warning.clone());
+                        }
                     }
                 });
             ui.add_space(6.0);
@@ -882,7 +1113,7 @@ impl App {
         if self.update_later.as_deref() == Some(info.latest_version.as_str()) {
             return;
         }
-        ui::notice(
+        let mut later = ui::dismissible_notice(
             ui,
             &tr!(
                 "Nova versão do VIse Manager disponível: v{} (atual v{}). {}",
@@ -892,7 +1123,6 @@ impl App {
             ),
             theme::ACCENT,
         );
-        let mut later = false;
         let mut open = false;
         ui.horizontal(|ui| {
             if ui::button(ui, "DEPOIS", ui::Kind::Default, true, f32::NAN).clicked() {
@@ -1060,7 +1290,12 @@ impl App {
             // Avisos do último log: só aparecem quando o mod está ativo.
             if row.status == Status::Enabled {
                 for problem in self.diagnostics.for_files(&row.files) {
-                    ui::notice(ui, &tr!("Último log: {}", problem), theme::WARNING);
+                    let warning = tr!("Último log: {}", problem);
+                    if !self.dismissed_warnings.contains(&warning)
+                        && ui::dismissible_notice(ui, &warning, theme::WARNING)
+                    {
+                        self.dismissed_warnings.insert(warning);
+                    }
                 }
             }
 
@@ -1115,11 +1350,15 @@ impl App {
                 } else if row.status == Status::Enabled {
                     ui::hint(ui, "Desative antes de excluir.");
                 } else if pending == Some("Excluir definitivamente") {
-                    ui::notice(
+                    if ui::dismissible_notice(
                         ui,
                         "Clique de novo para excluir: o manifesto, os arquivos guardados e a documentação do mod serão removidos. O jogo não é alterado.",
                         theme::WARNING,
-                    );
+                    ) {
+                        self.confirm = None;
+                        self.delete_plan = None;
+                        return;
+                    }
                     if let Some(plan) = self.delete_plan.clone() {
                         ui::section(ui, &tr!("EXCLUSÃO · REGISTRO {}", plan.store));
                         ui::path(ui, tr!("MANIFESTO  {}", plan.manifest), theme::MUTED);
@@ -1136,13 +1375,21 @@ impl App {
                             }
                         }
                         if !plan.live.is_empty() {
-                            ui::notice(ui, "Arquivos ainda na instalação não serão apagados:", theme::WARNING);
+                            if ui::dismissible_notice(ui, "Arquivos ainda na instalação não serão apagados:", theme::WARNING) {
+                                self.confirm = None;
+                                self.delete_plan = None;
+                                return;
+                            }
                             for f in &plan.live {
                                 ui::path(ui, f.clone(), theme::TEXT);
                             }
                         }
-                        if let Some(reason) = &plan.reason {
-                            ui::notice(ui, reason, theme::WARNING);
+                        if let Some(reason) = &plan.reason
+                            && ui::dismissible_notice(ui, reason, theme::WARNING)
+                        {
+                            self.confirm = None;
+                            self.delete_plan = None;
+                            return;
                         }
                         if !plan.tree.is_empty() {
                             ui::section(ui, "ÁRVORE DO QUE SERÁ APAGADO");
@@ -1279,16 +1526,15 @@ impl App {
                 ui::hint(ui, "Indisponível: os arquivos não estão todos guardados.");
             }
         } else if row.can_register {
-            ui::section(ui, "O CONTRATADO");
-            if ui::big_button(ui, "GERENCIAR O CONTRATADO", ui::Kind::Primary)
-                .clicked()
-                && enabled
+            if enabled && ui::big_button(ui, "GERENCIAR MOD", ui::Kind::Primary).clicked()
             {
                 let runner = self.runner.clone().unwrap();
+                let title = row.title.clone();
+                let files = row.files.clone();
                 self.do_work(ui.ctx(), move || {
-                    library::register_contractor(&runner)?;
+                    library::register_detected(&runner, &title, &files)?;
                     Ok(Finished::Updated(
-                        "O Contratado agora pode ser ativado ou desativado aqui.",
+                        "O mod agora pode ser ativado ou desativado aqui.",
                     ))
                 });
             }
@@ -1550,6 +1796,273 @@ impl App {
         self.delete_mod(context, id.to_owned());
     }
 
+    /// Exporta a lista de mods (Markdown/JSON/texto) para um arquivo escolhido
+    /// pelo usuário. O conteúdo vem de `library::export_content`.
+    fn export_mods(&mut self, context: &egui::Context, format: &str) {
+        let Some(runner) = self.runner.clone() else {
+            return;
+        };
+        let format = format.to_owned();
+        let (title, ext, filter) = match format.as_str() {
+            "json" => ("Salvar lista de mods (.json)", "json", "JSON"),
+            "md" => ("Salvar lista de mods (.md)", "md", "Markdown"),
+            _ => ("Salvar lista de mods (.txt)", "txt", "Texto"),
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(i18n::t(title))
+            .set_file_name("mods-export")
+            .add_filter(filter, &[ext])
+            .save_file()
+        else {
+            return;
+        };
+        let path = if path.extension().is_some() {
+            path
+        } else {
+            path.with_extension(ext)
+        };
+        self.do_work(context, move || {
+            let text = library::export_content(&runner, &format)?;
+            fs::write(&path, text).with_context(|| format!("Não foi possível salvar {}", path.display()))?;
+            Ok(Finished::Message(format!("Lista de mods salva em {}", display_path(&path))))
+        });
+    }
+
+    /// Aba BACKUPS: snapshots da instalação (Mods + Configs ou pasta da engine),
+    /// com diferenças, criação, restauração (com retrato prévio) e abrir a pasta.
+    fn backups_view(&mut self, ui: &mut egui::Ui, busy: bool) {
+        ui.horizontal(|ui| {
+            ui::section(ui, "SNAPSHOTS DA INSTALAÇÃO");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui::button(ui, "PASTA DOS SNAPSHOTS", ui::Kind::Default, true, f32::NAN).clicked()
+                    && let Some(runner) = &self.runner
+                {
+                    let dir = runner.engine.join(".vice-mods-snapshots");
+                    if let Err(err) = std::fs::create_dir_all(&dir)
+                        .map_err(anyhow::Error::from)
+                        .and_then(|()| opener::open_folder(&dir))
+                    {
+                        self.message = Some((true, format!("{}: {err:#}", display_path(&dir))));
+                    }
+                }
+                ui.add_space(6.0);
+                if ui::button(ui, "ATUALIZAR", ui::Kind::Default, true, f32::NAN).clicked() {
+                    self.refresh();
+                }
+            });
+        });
+        ui::divider(ui);
+        let Some(runner) = self.runner.clone() else {
+            return;
+        };
+        if self.snapshots.is_empty() {
+            ui::empty_state(
+                ui,
+                "SEM BACKUPS",
+                "Crie um snapshot antes de mexer nos mods: dá para voltar tudo com um clique.",
+            );
+        } else {
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                let picked = self.snapshot_pick.clone();
+                let mut pick = None;
+                for snap in &self.snapshots {
+                    let (y, mo, d, h, mi) = snapshot::local_time(snap.at);
+                    let when = format!("{d:02}/{mo:02}/{y} {h:02}:{mi:02}");
+                    let kind = i18n::t(snap.kind.label());
+                    let head = format!("{when} — {kind}");
+                    let sub = tr!(
+                        "{} arquivos · {} · {}",
+                        snap.files,
+                        human_size(snap.bytes),
+                        if snap.items.is_empty() { tr!("vazio") } else { snap.items.join(", ") }
+                    );
+                    let active = picked.as_deref() == Some(snap.id.as_str());
+                    let response = ui::library_row(
+                        ui,
+                        egui::Id::unique(("snapshot", snap.id.as_str())),
+                        &head,
+                        &sub,
+                        if active { theme::ACCENT } else { theme::MUTED },
+                        active,
+                    );
+                    if response.clicked() {
+                        pick = Some(snap.id.clone());
+                    }
+                }
+                if let Some(id) = pick {
+                    if self.snapshot_pick.as_deref() == Some(id.as_str()) {
+                        self.snapshot_pick = None;
+                        self.snapshot_diff = None;
+                    } else {
+                        self.snapshot_pick = Some(id.clone());
+                        self.snapshot_diff = Some(snapshot::diff(&runner, &id));
+                    }
+                    self.snapshot_armed = None;
+                }
+            });
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui::button(ui, "CRIAR SNAPSHOT", ui::Kind::Primary, !busy, f32::NAN).clicked() {
+                self.snapshot_chooser = true;
+            }
+        });
+        if self.snapshot_chooser {
+            self.snapshot_chooser_view(ui, busy);
+        }
+        ui.add_space(4.0);
+        ui::hint(ui, "O snapshot guarda .vice-mods, pastas de mods e configs do loader; o completo copia a pasta da engine sem logs, cache e backups.");
+        if let Some((path, text)) = &self.snapshot_rollback {
+            ui.add_space(6.0);
+            ui::notice(
+                ui,
+                &tr!(
+                    "Última restauração: estado anterior guardado em {}",
+                    display_path(path)
+                ),
+                theme::SUCCESS,
+            );
+            for line in text.lines() {
+                ui::hint(ui, line);
+            }
+        }
+        ui.add_space(6.0);
+        ui::divider(ui);
+        let Some(pick) = self.snapshot_pick.clone() else {
+            ui.add_space(6.0);
+            ui::hint(ui, "Escolha um snapshot para ver o que mudou desde ele.");
+            return;
+        };
+        ui::section(ui, "ESCOLHIDO");
+        ui.horizontal(|ui| {
+            if ui::button(ui, "RESTAURAR", ui::Kind::Primary, !busy, f32::NAN).clicked() {
+                if self.snapshot_armed.as_deref() == Some(pick.as_str()) {
+                    self.snapshot_armed = None;
+                    self.restore_snapshot(ui.ctx(), pick.clone());
+                } else {
+                    self.snapshot_armed = Some(pick.clone());
+                }
+            }
+            if ui::button(ui, "COMPARAR", ui::Kind::Default, !busy, f32::NAN).clicked() {
+                self.snapshot_diff = Some(snapshot::diff(&runner, &pick));
+            }
+            if !busy && ui::button(ui, "EXCLUIR SNAPSHOT", ui::Kind::Danger, true, f32::NAN).clicked() {
+                self.snapshot_armed = None;
+                self.snapshot_delete = Some(pick.clone());
+            }
+        });
+        if self.snapshot_delete.as_deref() == Some(pick.as_str()) {
+            let modal = egui::Modal::new(egui::Id::unique("snapshot-delete")).show(ui.ctx(), |ui| {
+                ui::section(ui, "EXCLUIR SNAPSHOT");
+                ui::hint(ui, &tr!("Excluir permanentemente o snapshot {}?", pick));
+                ui.horizontal(|ui| {
+                    let confirmed = ui::button(ui, "EXCLUIR", ui::Kind::Danger, !busy, f32::NAN).clicked();
+                    let cancelled = ui::button(ui, "Cancelar", ui::Kind::Default, true, f32::NAN).clicked();
+                    (confirmed && !busy, cancelled)
+                }).inner
+            });
+            let (confirmed, cancelled) = modal.inner;
+            if confirmed {
+                self.snapshot_delete = None;
+                self.do_work(ui.ctx(), move || {
+                    snapshot::delete(&runner, &pick)?;
+                    Ok(Finished::Message(tr!("Snapshot excluído: {}", pick)))
+                });
+                return;
+            }
+            if cancelled || modal.should_close() {
+                self.snapshot_delete = None;
+            }
+        }
+        if self.snapshot_armed.as_deref() == Some(pick.as_str()) {
+            ui::notice(
+                ui,
+                "Clique em RESTAURAR de novo para confirmar. O estado atual será guardado em rollback-* antes de sobrescrever.",
+                theme::WARNING,
+            );
+        }
+        match &self.snapshot_diff {
+            Some(Ok(diff)) if diff.equal => {
+                ui.add_space(6.0);
+                ui::badge(ui, "IGUAL AO SNAPSHOT", theme::SUCCESS);
+            }
+            Some(Ok(diff)) => {
+                ui.add_space(6.0);
+                ui::section(ui, &tr!("MUDANÇAS ({})", diff.changes.len()));
+                ui::scroll("snapshot-diff").max_height(220.0).show(ui, |ui| {
+                    for change in &diff.changes {
+                        ui::hint(ui, change.describe());
+                    }
+                });
+            }
+            Some(Err(err)) => {
+                ui::notice(ui, &format!("{err:#}"), theme::DANGER);
+            }
+            None => {}
+        }
+    }
+
+    /// Painel interno com os dois tipos de snapshot, a explicação do que cada
+    /// um guarda e o botão Cancelar.
+    fn snapshot_chooser_view(&mut self, ui: &mut egui::Ui, busy: bool) {
+        let mut chosen: Option<snapshot::Kind> = None;
+        let mut cancel = false;
+        let modal = egui::Modal::new(egui::Id::unique("snapshot-chooser"))
+            .show(ui.ctx(), |ui| {
+                ui::section(ui, "CRIAR SNAPSHOT");
+                ui::hint(ui, "O que guardar neste snapshot?");
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui::button(ui, "Mods + Configs", ui::Kind::Primary, !busy, f32::NAN).clicked() {
+                        chosen = Some(snapshot::Kind::Mods);
+                    }
+                    if ui::button(ui, "Pasta completa", ui::Kind::Default, !busy, f32::NAN).clicked() {
+                        chosen = Some(snapshot::Kind::Full);
+                    }
+                    if ui::button(ui, "Cancelar", ui::Kind::Default, true, f32::NAN).clicked() {
+                        cancel = true;
+                    }
+                });
+                ui.add_space(4.0);
+                ui::hint(ui, "Mods + Configs: guarda .vice-mods, pastas de mods e configs do loader.");
+                ui::hint(ui, "Pasta completa: copia a pasta da engine sem logs, cache e backups.");
+            });
+        if let Some(kind) = chosen {
+            self.snapshot_chooser = false;
+            self.make_snapshot(ui.ctx(), kind);
+        } else if cancel || modal.should_close() {
+            self.snapshot_chooser = false;
+        }
+    }
+
+    fn make_snapshot(&mut self, context: &egui::Context, kind: snapshot::Kind) {
+        let Some(runner) = self.runner.clone() else {
+            return;
+        };
+        self.do_work(context, move || {
+            let snap = snapshot::snapshot(&runner, kind, None)?;
+            Ok(Finished::Message(format!(
+                "Snapshot criado: {} arquivos ({})",
+                snap.files,
+                human_size(snap.bytes)
+            )))
+        });
+    }
+
+    fn restore_snapshot(&mut self, context: &egui::Context, id: String) {
+        let Some(runner) = self.runner.clone() else {
+            return;
+        };
+        self.do_work(context, move || {
+            let dir = snapshot::restore(&runner, &id)?;
+            Ok(Finished::Message(format!(
+                "Snapshot restaurado. Estado anterior em {}",
+                display_path(&dir)
+            )))
+        });
+    }
+
     /// Pergunta onde guardar o JSON com a árvore exata do que uma exclusão remove.
     fn export_deletion_plan(&mut self, plan: &library::DeletionPlan) {
         let Some(path) = rfd::FileDialog::new()
@@ -1591,7 +2104,7 @@ impl App {
             && !preview.notes_applied
         {
             preview.notes_applied = true;
-            let suggested = preview.notes.destination;
+            let suggested = preview.suggested_destination();
             let vise = self.runner.as_ref().is_some_and(Runner::vise);
             if let Some(destination) = suggested
                 && destination != preview.destination
@@ -1653,6 +2166,7 @@ impl App {
                     ui::path(ui, tr!("ZIP guardado em {}", display_path(cached)), theme::MUTED);
                 } else {
                     ui::section(ui, "LOCAL DO MOD (ARQUIVOS SEM PASTA DEFINIDA)");
+                    ui::hint(ui, &tr!("O carregador do mod (logo abaixo) define a pasta padrão (VISE: plugins/; ViceHook: mods/). Este combo força uma pasta única para os arquivos sem pasta."));
                     let before = preview.destination;
                     egui::ComboBox::from_id_salt("destination")
                         .selected_text(i18n::t(preview.destination.label()))
@@ -1667,6 +2181,37 @@ impl App {
                         });
                     if before != preview.destination {
                         preview.recompute(self.runner.as_ref(), vise);
+                    }
+                    // Família do carregador: o usuário pode trocar (VISE ou ViceHook)
+                    // e o destino dos arquivos sem pasta segue a escolha.
+                    if preview.dependency.is_none()
+                        && preview
+                            .plan
+                            .as_ref()
+                            .is_ok_and(|p| p.iter().any(|f| !package::is_document(&f.to)))
+                    {
+                        ui::section(ui, "CARREGADOR DO MOD (VISE OU VICEHOOK)");
+                        let before_family = preview.family;
+                        let before_destination = preview.destination;
+                        for choice in [Some(loader::Family::Vise), Some(loader::Family::ViceHook), None] {
+                            ui.radio_value(&mut preview.family, choice, family_choice_label(choice));
+                        }
+                        for line in preview.family_lines() {
+                            ui::hint(ui, &line);
+                        }
+                        // Sugestão: se a instalação tem o outro carregador, avisa.
+                        let (has_vise, has_hook) = self.runner.as_ref().map(loader::installed).unwrap_or((false, false));
+                        let other_loader_notice = match preview.family {
+                            Some(loader::Family::Vise) if !has_vise && has_hook => Some(tr!("Este mod é do VISE, mas a instalação tem apenas ViceHook. O VISE carrega plugins .asi do ViceHook, mas confirme se o VISE precisa ser instalado.")),
+                            Some(loader::Family::ViceHook) if !has_hook && has_vise => Some(tr!("Este mod é do ViceHook, mas a instalação tem apenas VISE. O ViceHook.dll + ViceMenu.asi podem ser necessários na pasta mods/.")),
+                            _ => None,
+                        };
+                        if let Some(notice) = other_loader_notice {
+                            ui::notice(ui, &notice, theme::WARNING);
+                        }
+                        if preview.family != before_family || preview.destination != before_destination {
+                            preview.recompute(self.runner.as_ref(), vise);
+                        }
                     }
                     // Documentos de instrução do pacote (README/INSTALL/TUTORIAL…):
                     // o botão abre o escolhido no leitor do Windows.
@@ -1742,11 +2287,15 @@ impl App {
                     );
                     if response.changed() {
                         preview.apply_installation(vise);
+                        // Re-detecta a família pelo texto colado (ex.: "ao lado do ViceHook.dll").
+                        preview.redetect_family(self.runner.as_ref());
                         // Reaplica o destino sugerido na hora (o combo continua editável).
-                        if let Some(destination) = preview.notes.destination
+                        if let Some(destination) = preview.suggested_destination()
                             && destination != preview.destination
                         {
                             preview.destination = destination;
+                            preview.recompute(self.runner.as_ref(), vise);
+                        } else {
                             preview.recompute(self.runner.as_ref(), vise);
                         }
                     }
@@ -1952,13 +2501,18 @@ impl App {
                 } else { None };
                 let vicehook = preview.dependency.as_ref().is_some_and(|(dep, _)| dep.is_vicehook());
                 let identity = preview.package.identity();
+                // Só acrescenta o contexto do backup quando ele existe: um contexto
+                // vazio vira mais tarde o prefixo ": " na cadeia de erro e atrapalha
+                // a tradução da mensagem (e aparece feio na tela).
+                let kept = |result: Result<()>| match &backup {
+                    Some(path) => result.with_context(|| format!("Backup preservado em {}", path.display())),
+                    None => result,
+                };
                 if let Some(update) = &preview.update_of {
-                    library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook)
-                        .with_context(|| backup.as_ref().map(|p| format!("Backup preservado em {}", p.display())).unwrap_or_default())?;
+                    kept(library::update(&runner, &update.id, preview.name.clone(), &plan, identity, vicehook))?;
                     Ok(Finished::Updated("Mod atualizado e ativado."))
                 } else {
-                    library::import_package(&runner, preview.name, &plan, identity, vicehook)
-                        .with_context(|| backup.as_ref().map(|p| format!("Backup preservado em {}", p.display())).unwrap_or_default())?;
+                    kept(library::import_package(&runner, preview.name, &plan, identity, vicehook))?;
                     Ok(Finished::Updated("Mod importado e ativado."))
                 }
             });
@@ -2107,6 +2661,103 @@ mod dependency_replacement_tests {
             assert_ne!(bridge, library::hash(&original).unwrap());
         }
     }
+
+    /// Monta um runner mínimo (pasta + exe) com o carregador indicado instalado.
+    fn runner_with_loader(root: &std::path::Path, vise: bool, vicehook: bool) -> Runner {
+        std::fs::create_dir_all(root.join("mods")).unwrap();
+        std::fs::write(root.join("vodka.exe"), []).unwrap();
+        if vise {
+            for (path, body) in [
+                ("vise_core.dll", &b"core"[..]),
+                ("xinput1_4.dll", b"proxy"),
+                ("vise.ini", b"ini"),
+            ] {
+                std::fs::write(root.join(path), body).unwrap();
+            }
+            std::fs::create_dir_all(root.join("plugins")).unwrap();
+        }
+        if vicehook {
+            std::fs::write(root.join("mods/ViceHook.dll"), b"hook").unwrap();
+            std::fs::write(root.join("mods/ViceMenu.asi"), b"menu").unwrap();
+        }
+        Runner::open(root).unwrap()
+    }
+
+    #[test]
+    fn loader_family_routes_loose_asi_to_mods_or_plugins() {
+        let sandbox = tempfile::tempdir().unwrap();
+        // Pacote com um .asi solto e um README que cita o ViceHook.
+        let pkg_dir = sandbox.path().join("LooseMod");
+        std::fs::create_dir_all(&pkg_dir).unwrap();
+        std::fs::write(pkg_dir.join("Loose.asi"), b"asi").unwrap();
+        std::fs::write(
+            pkg_dir.join("README.md"),
+            "# Loose\n## Installation\nCopy Loose.asi into your mods folder next to ViceHook.dll.\n",
+        )
+        .unwrap();
+
+        // Runner só com VISE: a detecção pelo README vence o carregador instalado (ViceHook).
+        let vise_root = sandbox.path().join("vise-runner");
+        let vise_runner = runner_with_loader(&vise_root, true, false);
+        let mut preview = Preview::new(package::Package::open(&pkg_dir).unwrap(), Some(&vise_runner), None, None);
+        assert_eq!(preview.family, Some(loader::Family::ViceHook), "{:?}", preview.detection);
+        preview.family = Some(loader::Family::Vise);
+        preview.recompute(Some(&vise_runner), true);
+        assert!(preview.plan.as_ref().unwrap().iter().any(|f| f.to == std::path::Path::new("plugins/Loose.asi")), "{:?}", preview.plan);
+        preview.family = Some(loader::Family::ViceHook);
+        preview.recompute(Some(&vise_runner), true);
+        assert!(preview.plan.as_ref().unwrap().iter().any(|f| f.to == std::path::Path::new("mods/Loose.asi")), "{:?}", preview.plan);
+
+        // Runner com ViceHook instalado: o README manda para mods/.
+        let hook_root = sandbox.path().join("hook-runner");
+        let hook_runner = runner_with_loader(&hook_root, false, true);
+        let preview = Preview::new(package::Package::open(&pkg_dir).unwrap(), Some(&hook_runner), None, None);
+        assert_eq!(preview.family, Some(loader::Family::ViceHook));
+        assert!(preview.plan.as_ref().unwrap().iter().any(|f| f.to == std::path::Path::new("mods/Loose.asi")), "{:?}", preview.plan);
+        assert!(preview.review.warnings.iter().any(|w| w.contains("ViceHook")));
+    }
+
+    #[test]
+    fn loader_family_by_package_layout_without_readme() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let pkg_dir = sandbox.path().join("LayoutMod");
+        std::fs::create_dir_all(pkg_dir.join("plugins")).unwrap();
+        std::fs::create_dir_all(pkg_dir.join("scripts")).unwrap();
+        std::fs::write(pkg_dir.join("plugins/Layout.asi"), b"asi").unwrap();
+        std::fs::write(pkg_dir.join("scripts/layout.luau"), b"luau").unwrap();
+        let root = sandbox.path().join("runner");
+        let runner = runner_with_loader(&root, true, false);
+        let preview = Preview::new(package::Package::open(&pkg_dir).unwrap(), Some(&runner), None, None);
+        assert_eq!(preview.family, Some(loader::Family::Vise), "{:?}", preview.detection);
+        let plan = preview.plan.unwrap();
+        assert!(plan.iter().any(|f| f.to == std::path::Path::new("plugins/Layout.asi")));
+        assert!(plan.iter().any(|f| f.to == std::path::Path::new("scripts/layout.luau")));
+    }
+
+    #[test]
+    fn catalog_hint_suggests_destination_without_hash_or_blocking() {
+        // Ficha nova da leitura LC de 21/12/2026 (250814): reconhecida só pelo
+        // nome do arquivo (sem SHA), sugere plugins/ e o combo continua livre.
+        let sandbox = tempfile::tempdir().unwrap();
+        let pkg_dir = sandbox.path().join("first-person-camera-control");
+        std::fs::create_dir_all(&pkg_dir).unwrap();
+        std::fs::write(pkg_dir.join("first-person-camera-control.asi"), b"asi").unwrap();
+        let root = sandbox.path().join("runner");
+        let runner = runner_with_loader(&root, true, false);
+        let mut preview = Preview::new(package::Package::open(&pkg_dir).unwrap(), Some(&runner), None, None);
+        let entry = preview.package.catalog.as_ref().expect("ficha 250814 reconhecida pelo arquivo");
+        assert_eq!(entry.id, "250814");
+        assert_eq!(preview.suggested_destination(), Some(package::Destination::Plugins));
+        assert!(preview.review.warnings.iter().any(|w| w.contains("250814")), "{:?}", preview.review.warnings);
+        // O carregador inferido da ficha (VISE) manda o .asi solto para plugins/.
+        assert_eq!(preview.family, Some(loader::Family::Vise));
+        assert!(preview.plan.as_ref().unwrap().iter().any(|f| f.to == std::path::Path::new("plugins/first-person-camera-control.asi")));
+        // O usuário ainda pode escolher outra pasta (combo editável, sem bloqueio).
+        preview.destination = package::Destination::Mods;
+        preview.recompute(Some(&runner), true);
+        assert!(preview.plan.as_ref().unwrap().iter().any(|f| f.to == std::path::Path::new("mods/first-person-camera-control.asi")));
+        assert!(preview.review.blocked.is_empty(), "{:?}", preview.review.blocked);
+    }
 }
 
 impl eframe::App for App {
@@ -2157,6 +2808,17 @@ impl eframe::App for App {
         content.add_enabled_ui(self.preview.is_none(), |ui| {
             match self.tab {
                 Tab::Mods => self.library_view(ui, busy),
+                Tab::Backups => {
+                    if self.runner.is_some() {
+                        self.backups_view(ui, busy);
+                    } else {
+                        ui::empty_state(
+                            ui,
+                            "BACKUPS",
+                            "Selecione a instalação para criar snapshots dos mods.",
+                        );
+                    }
+                }
                 Tab::Logs => {
                     if self.runner.is_some() {
                         self.logs_view(ui);
@@ -2291,3 +2953,5 @@ fn main() -> eframe::Result {
         Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx, runner)))),
     )
 }
+
+

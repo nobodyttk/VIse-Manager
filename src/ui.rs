@@ -390,13 +390,26 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32) {
 
 /// Caixa de aviso com faixa à esquerda, usada para erros, conflitos e dicas.
 pub fn notice(ui: &mut Ui, text: &str, color: Color32) {
+    notice_box(ui, text, color, false);
+}
+
+pub fn dismissible_notice(ui: &mut Ui, text: &str, color: Color32) -> bool {
+    notice_box(ui, text, color, true)
+}
+
+fn notice_box(ui: &mut Ui, text: &str, color: Color32, dismissible: bool) -> bool {
     let text = crate::i18n::t(text);
     let width = ui.available_width();
+    let close_size = 24.0;
+    let close_inset = 8.0;
+    let close_width = if dismissible { close_size + close_inset } else { 0.0 };
+    let text_width = (width - 24.0 - close_width).max(1.0);
     let galley =
         ui.painter()
-            .layout(text, theme::small(ui.ctx()), color, width - 24.0);
-    let height = galley.size().y + 16.0;
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+            .layout(text, theme::small(ui.ctx()), color, text_width);
+    let text_height = galley.size().y;
+    let height = (text_height + 16.0).max(if dismissible { close_size + 12.0 } else { 0.0 });
+    let (rect, notice) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
     let painter = ui.painter();
     painter.rect_filled(rect, 0, theme::with_alpha(color, 16));
     painter.rect_filled(
@@ -407,12 +420,34 @@ pub fn notice(ui: &mut Ui, text: &str, color: Color32) {
     let mut child = ui.new_child(
         UiBuilder::new()
             .max_rect(Rect::from_min_size(
-                rect.min + Vec2::new(12.0, 8.0),
-                Vec2::new(width - 24.0, height - 16.0),
+                rect.min + Vec2::new(12.0, (height - text_height) * 0.5),
+                Vec2::new(text_width, text_height),
             ))
             .layout(egui::Layout::top_down(egui::Align::Min)),
     );
     child.add(egui::Label::new(galley).selectable(true));
+    if !dismissible {
+        return false;
+    }
+    let center = Pos2::new(rect.right() - close_inset - close_size * 0.5, rect.center().y);
+    let close = Rect::from_center_size(center, Vec2::splat(close_size));
+    let label = crate::i18n::t("Fechar aviso");
+    let response = ui.interact(close, notice.id.with("dismiss"), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
+    let highlighted = response.hovered() || response.has_focus();
+    let painter = ui.painter();
+    painter.rect(
+        close,
+        CornerRadius::same(4),
+        theme::with_alpha(color, if highlighted { 38 } else { 12 }),
+        Stroke::new(1.0, if highlighted { color } else { HAIRLINE }),
+        StrokeKind::Inside,
+    );
+    let stroke = Stroke::new(1.5, if highlighted { TEXT } else { color });
+    for diagonal in [Vec2::new(3.5, 3.5), Vec2::new(3.5, -3.5)] {
+        painter.line_segment([center - diagonal, center + diagonal], stroke);
+    }
+    response.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(label).clicked()
 }
 
 /// Texto pequeno com a cor de apoio (selecionável).

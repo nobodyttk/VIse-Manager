@@ -11,6 +11,11 @@
 
 use anyhow::{Result, anyhow};
 
+pub fn open_folder(path: &std::path::Path) -> Result<()> {
+    anyhow::ensure!(path.is_dir(), "Pasta indisponível: {}", path.display());
+    shell_open(path)
+}
+
 /// Abre `path` (arquivo de texto já extraído na pasta temporária do pacote).
 pub fn open_instructions(path: &std::path::Path) -> Result<()> {
     anyhow::ensure!(

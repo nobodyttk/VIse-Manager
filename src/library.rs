@@ -651,6 +651,9 @@ pub fn inspect(runner: &Runner) -> Result<Vec<Row>> {
                 }
             }
             for ((title, off), files) in groups {
+                let can_register = base == &runner.engine
+                    && !off
+                    && !files.iter().any(|path| package::loader_file(path));
                 rows.push(Row {
                     title,
                     origin: if base == &runner.engine {
@@ -665,7 +668,7 @@ pub fn inspect(runner: &Runner) -> Result<Vec<Row>> {
                     },
                     files,
                     id: None,
-                    can_register: false,
+                    can_register,
                     reversible: false,
                 });
             }
@@ -707,6 +710,210 @@ fn stopped(_runner: &Runner) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// Produtos do inventário que dividem o mesmo arquivo (mesmo caminho relativo)
+/// com outro mod ativo: dois mods diferentes dizendo que são "dono" de um
+/// arquivo só — normalmente a versão antiga que não foi desinstalada. Compara
+/// também SHA-256 de arquivos diferentes com o mesmo nome (ex.: `Menu.asi` em
+/// `mods/` e em `plugins/`).
+///
+/// Só considera linhas com arquivos de runtime (`.dll`, `.asi`, `.lua`, `.luau`,
+/// `.js`, `.mjs`, `.addon`, `.rpf`, `.ytd`, `.yft`...). Documentação e pastas
+/// de `.disabled` não contam.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct CoOwned {
+    pub path: String,
+    pub owners: Vec<String>,
+}
+
+/// Retorna grupos de arquivos que pertencem a mais de um mod ativo. Só para
+/// exibição (o gerenciador já bloqueia a instalação quando há conflito).
+pub fn shared_files(runner: &Runner) -> Result<Vec<CoOwned>> {
+    let rows = inspect(runner)?;
+    let mut by_path: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for row in rows
+        .iter()
+        .filter(|r| r.status == Status::Enabled && r.id.is_some())
+    {
+        for file in &row.files {
+            if crate::compat::inactive(file) {
+                continue;
+            }
+            let ext = package::extension(file);
+            let runtime = matches!(
+                ext.as_str(),
+                "dll" | "asi" | "lua" | "luau" | "js" | "mjs" | "addon" | "addon64" | "rpf" | "ytd" | "yft" | "ytyp" | "ymap" | "zmap" | "zbn"
+            );
+            if !runtime {
+                continue;
+            }
+            by_path
+                .entry(path_key(file))
+                .or_default()
+                .push(row.title.clone());
+        }
+    }
+    let mut out = Vec::new();
+    for (path, mut owners) in by_path {
+        owners.sort();
+        owners.dedup();
+        if owners.len() > 1 {
+            out.push(CoOwned { path, owners });
+        }
+    }
+    // Mesmo nome de arquivo em caminhos diferentes, com o mesmo conteúdo
+    // (duplicata ativa em janelas separadas da instalação). Só para .asi/.dll.
+    let mut by_name: BTreeMap<String, Vec<(PathBuf, String)>> = BTreeMap::new();
+    for row in rows
+        .iter()
+        .filter(|r| r.status == Status::Enabled && r.id.is_some())
+    {
+        for file in &row.files {
+            if !matches!(package::extension(file).as_str(), "dll" | "asi")
+                || crate::compat::inactive(file)
+            {
+                continue;
+            }
+            let key = file
+                .file_name()
+                .map(|n| n.to_string_lossy().to_ascii_lowercase())
+                .unwrap_or_default();
+            let sha = hash(file).unwrap_or_default();
+            if sha.is_empty() {
+                continue;
+            }
+            by_name.entry(key).or_default().push((file.clone(), sha));
+        }
+    }
+    for (name, files) in &by_name {
+        let mut unique: BTreeMap<&str, Vec<&PathBuf>> = BTreeMap::new();
+        for (path, sha) in files {
+            unique.entry(sha.as_str()).or_default().push(path);
+        }
+        for paths in unique.values().filter(|p| p.len() > 1) {
+            let mut owners = Vec::new();
+            for row in rows
+                .iter()
+                .filter(|r| r.status == Status::Enabled && r.id.is_some())
+            {
+                if paths.iter().any(|p| row.files.contains(p)) {
+                    owners.push(row.title.clone());
+                }
+            }
+            owners.sort();
+            owners.dedup();
+            out.push(CoOwned {
+                path: format!("{} (cópia em {} caminhos)", name, paths.len()),
+                owners,
+            });
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out.dedup_by(|a, b| a.path == b.path);
+    Ok(out)
+}
+
+/// Inventário em JSON/Markdown/texto, no formato de exportação da biblioteca.
+/// `lang` só afeta os rótulos de status fixos (Ativo/Desativado/Incompleto).
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct ExportRow {
+    pub title: String,
+    pub status: String,
+    pub origin: String,
+    pub managed: bool,
+    pub id: Option<String>,
+    pub files: Vec<String>,
+}
+
+/// Lista de mods pronta para exportar. Inclui só linhas reais (o carregador VISE
+/// e o Contratado como detectados aparecem como o resto).
+pub fn export_rows(runner: &Runner) -> Result<Vec<ExportRow>> {
+    let rows = inspect(runner)?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let files: Vec<String> = row
+            .files
+            .iter()
+            .map(|p| display(p))
+            .collect();
+        out.push(ExportRow {
+            title: row.title,
+            status: row.status.label(),
+            origin: row.origin.to_owned(),
+            managed: row.id.is_some(),
+            id: row.id,
+            files,
+        });
+    }
+    Ok(out)
+}
+
+/// Conteúdo do arquivo exportado. `format` é `"json"`, `"md"` ou `"txt"`.
+pub fn export_content(runner: &Runner, format: &str) -> Result<String> {
+    let rows = export_rows(runner)?;
+    let kind = runner.engine_kind().label();
+    let engine = display(&runner.engine);
+    let shared = shared_files(runner)?;
+    match format {
+        "json" => {
+            let doc = serde_json::json!({
+                "app": "VIse Manager",
+                "engine": kind,
+                "folder": engine,
+                "exported_at": std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0),
+                "count": rows.len(),
+                "mods": rows,
+                "shared_files": shared,
+            });
+            Ok(format!("{}\n", serde_json::to_string_pretty(&doc)?))
+        }
+        "md" => {
+            let mut text = String::new();
+            text.push_str("# Mods instalados\n\n");
+            text.push_str(&format!("- Engine: {kind}\n- Pasta: `{engine}`\n- Mods: {}\n\n", rows.len()));
+            text.push_str("| Mod | Estado | Origem | Arquivos |\n|---|---|---|---|\n");
+            for row in &rows {
+                let file_count = row.files.len();
+                text.push_str(&format!(
+                    "| {} | {} | {} | {} |\n",
+                    row.title.replace('|', "\\|"),
+                    row.status,
+                    row.origin,
+                    file_count
+                ));
+            }
+            if !shared.is_empty() {
+                text.push_str("\n## Arquivos compartilhados por mais de um mod\n\n");
+                for s in &shared {
+                    text.push_str(&format!("- `{}`: {}\n", s.path, s.owners.join(", ")));
+                }
+            }
+            Ok(text)
+        }
+        _ => {
+            let mut text = String::new();
+            text.push_str(&format!("Mods instalados ({kind} — {engine})\n"));
+            text.push_str(&"=".repeat(60).to_string().as_str());
+            text.push('\n');
+            for row in &rows {
+                text.push_str(&format!("{} [{}] — {} ({} arquivos)\n", row.title, row.status, row.origin, row.files.len()));
+                for f in &row.files {
+                    text.push_str(&format!("    {f}\n"));
+                }
+            }
+            if !shared.is_empty() {
+                text.push_str("\nArquivos compartilhados:\n");
+                for s in &shared {
+                    text.push_str(&format!("- {}: {}\n", s.path, s.owners.join(", ")));
+                }
+            }
+            Ok(text)
+        }
+    }
 }
 
 /// Há um processo de jogo desta instalação aberto? (mesma lista usada para impedir
@@ -1180,7 +1387,7 @@ fn process_folder(pid: u32) -> Option<PathBuf> {
     fs::canonicalize(image.parent()?).ok()
 }
 
-fn write_lock(runner: &Runner) -> Result<fs::File> {
+pub(crate) fn write_lock(runner: &Runner) -> Result<fs::File> {
     let store = runner.store()?;
     fs::create_dir_all(&store)?;
     let path = safe_target(&store, Path::new("lock"))?;
@@ -2348,13 +2555,13 @@ pub fn update(
     Ok(())
 }
 
-pub fn register_contractor(runner: &Runner) -> Result<()> {
+pub fn register_detected(runner: &Runner, title: &str, files: &[PathBuf]) -> Result<()> {
     let _lock = write_lock(runner)?;
     let rows = inspect(runner)?;
     let row = rows
         .iter()
-        .find(|r| r.can_register)
-        .context("Instalação do Contratado não encontrada.")?;
+        .find(|r| r.can_register && r.title == title && r.files == files)
+        .context("O mod detectado mudou ou não está disponível para registro.")?;
     let claimed: HashSet<_> = rows
         .iter()
         .filter(|r| r.id.is_some())
@@ -2387,6 +2594,38 @@ pub fn register_contractor(runner: &Runner) -> Result<()> {
 mod tests {
     use super::*;
     use crate::package::{Destination, Package};
+
+    #[test]
+    fn shared_files_reports_active_mods_with_the_same_owner_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("runner");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("vodka.exe"), []).unwrap();
+        let runner = Runner::open(&root).unwrap();
+        let a = temp.path().join("a.dll");
+        let b = temp.path().join("b.asi");
+        fs::write(&a, b"aaa").unwrap();
+        fs::write(&b, b"bbb").unwrap();
+        import(&runner, "Mod A".into(), &[File { from: a, to: "mods/Shared.dll".into() }]).unwrap();
+        // O segundo import não pode ocupar o mesmo destino; aqui simula dois
+        // registros antigos (manifestos) apontando para o mesmo arquivo.
+        let store = runner.store().unwrap();
+        let first = fs::read_dir(&store).unwrap().flatten().next().unwrap().path();
+        let mut m: serde_json::Value = serde_json::from_str(&fs::read_to_string(first.join("manifest.json")).unwrap()).unwrap();
+        m["name"] = "Mod B".into();
+        let second = store.join("manual-b");
+        // O mesmo arquivo de destino: o segundo registro diz que é dono também.
+        fs::create_dir_all(second.join("disabled/mods")).unwrap();
+        fs::write(second.join("manifest.json"), m.to_string()).unwrap();
+        let shared = shared_files(&runner).unwrap();
+        assert!(shared.iter().any(|s| s.path == "mods/shared.dll" && s.owners.len() == 2), "{shared:?}");
+        let json = export_content(&runner, "json").unwrap();
+        assert!(json.contains("\"shared_files\""));
+        assert!(json.contains("Mod A"));
+        let md = export_content(&runner, "md").unwrap();
+        assert!(md.contains("| Mod A |"));
+        assert!(md.contains("Mod B"));
+    }
 
     #[test]
     fn coexistence_keeps_both_loaders_in_either_order() {
@@ -2822,7 +3061,8 @@ mod tests {
         );
         let detected = rows.iter().find(|row| row.can_register).unwrap();
         assert_eq!(detected.files.len(), 2);
-        register_contractor(&runner).unwrap();
+        let row = inspect(&runner).unwrap().into_iter().find(|row| row.can_register).unwrap();
+        register_detected(&runner, &row.title, &row.files).unwrap();
         let managed = inspect(&runner)
             .unwrap()
             .into_iter()
@@ -3291,49 +3531,5 @@ mod tests {
             "--console".to_owned(),
             "series-s".to_owned()
         ]);
-    }
-
-    #[test]
-    #[ignore]
-    fn probe_bench_engines() {
-        let root = std::env::var_os("VICE_MODS_BENCH").expect("VICE_MODS_BENCH");
-        let root = PathBuf::from(root);
-        for entry in fs::read_dir(&root).unwrap().flatten() {
-            if !entry.file_type().unwrap().is_dir() {
-                continue;
-            }
-            let path = entry.path();
-            let Ok(runner) = Runner::open(&path) else { continue };
-            let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            println!("== {name}: kind={:?} label={}", runner.engine_kind(), runner.engine_kind().label());
-            println!("   root={} engine={}", runner.root.display(), runner.engine.display());
-            println!("   game_exe={:?}", game_exe(&runner).map(|p| p.display().to_string()));
-            println!("   launch_target={:?}", launch_target(&runner).map(|(p, a)| (p.display().to_string(), a)));
-            println!("   env={:?}", engine_env(&runner).iter().map(|(k, v)| (*k, v.to_string_lossy().into_owned())).collect::<Vec<_>>());
-        }
-    }
-
-    #[test]
-    #[ignore]
-    fn probe_launch_bench_engine() {
-        let path = std::env::var_os("VICE_MODS_BENCH_ENGINE").expect("VICE_MODS_BENCH_ENGINE");
-        let wait: u64 = std::env::var("VICE_MODS_BENCH_WAIT").ok().and_then(|v| v.parse().ok()).unwrap_or(90);
-        let runner = Runner::open(Path::new(&path)).unwrap();
-        println!("kind={:?} target={:?}", runner.engine_kind(), launch_target(&runner));
-        println!("running before: {:?}", is_game_running(&runner).map(|b| b));
-        match launch_game(&runner) {
-            Ok(()) => println!("launched"),
-            Err(err) => println!("launch error: {err:#}"),
-        }
-        let start = std::time::Instant::now();
-        let mut seen = false;
-        while start.elapsed().as_secs() < wait {
-            if is_game_running(&runner).unwrap_or(false) {
-                seen = true;
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(1));
-        }
-        println!("game running seen={seen} after {:?}", start.elapsed());
     }
 }
