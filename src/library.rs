@@ -109,14 +109,15 @@ fn detect_engine(root: &Path, engine_dir: &Path) -> Engine {
 pub struct Runner {
     pub root: PathBuf,
     pub engine: PathBuf,
+    pub launcher: Option<PathBuf>,
 }
 
 impl Runner {
     pub fn open(path: &Path) -> Result<Self> {
-        let path = if path.is_file() {
-            path.parent().context("Executável sem diretório.")?
-        } else {
-            path
+        let launcher = path.is_file().then(|| fs::canonicalize(path)).transpose()?;
+        let path = match &launcher {
+            Some(exe) => exe.parent().context("Executável sem diretório.")?,
+            None => path,
         };
         let path = fs::canonicalize(path).context("Pasta da instalação não encontrada.")?;
         if ENGINES.iter().any(|name| path.join(name).is_file()) {
@@ -128,7 +129,7 @@ impl Runner {
             } else {
                 path.clone()
             };
-            return Ok(Self { root, engine: path });
+            return Ok(Self { root, engine: path, launcher });
         }
         let engine = path.join("bin");
         if ENGINES.iter().any(|name| engine.join(name).is_file()) {
@@ -136,9 +137,21 @@ impl Runner {
                 !package::is_link(&fs::symlink_metadata(&engine)?),
                 "A pasta bin é um link. Selecione a pasta real."
             );
-            return Ok(Self { root: path, engine });
+            return Ok(Self { root: path, engine, launcher });
         }
         bail!("Selecione a pasta com larp.exe, vodka.exe, tequila.exe, victory.exe, darner.exe, clancy.exe ou a pasta que contém bin.")
+    }
+
+    pub fn launcher_program(&self) -> Option<PathBuf> {
+        if let Some(path) = &self.launcher {
+            return path.is_file().then(|| path.clone());
+        }
+        let names: &[&str] = match self.engine_kind() {
+            Engine::Larp => &["larp-launcher.exe"],
+            Engine::Clancy => &["Clancy Launcher.exe", "clancy-launcher.exe"],
+            _ => &[],
+        };
+        names.iter().map(|name| self.root.join(name)).find(|path| path.is_file())
     }
 
     pub fn discover() -> Option<Self> {
@@ -1254,7 +1267,22 @@ fn console_from_larp_toml(runner: &Runner) -> Option<String> {
 ///   engine com o comando `run <exe do jogo> --execute`, mais `--console` quando
 ///   o launcher/engine tem console configurado. Sem o exe do jogo encontrado,
 ///   cai para o launcher da raiz (se houver) ou devolve `None`.
+fn is_engine_program(program: &Path) -> bool {
+    program.file_name().is_some_and(|name| {
+        ENGINES.iter().any(|engine| name.eq_ignore_ascii_case(engine))
+    })
+}
+
 pub fn launch_target(runner: &Runner) -> Option<(PathBuf, Vec<String>)> {
+    if runner.launcher.is_some() {
+        let program = runner.launcher_program()?;
+        let args = if is_engine_program(&program) {
+            run_args(runner, &game_exe(runner)?)
+        } else {
+            Vec::new()
+        };
+        return Some((program, args));
+    }
     // Launcher próprio do Larp More Better.
     let launcher = runner.root.join("larp-launcher.exe");
     if runner.engine_kind() == Engine::Larp && launcher.is_file() {
@@ -1333,24 +1361,22 @@ fn recomplauncher_start(path: &Path) -> Option<(PathBuf, Vec<String>)> {
 /// destacado; o gerenciador não espera o jogo fechar). Define as variáveis
 /// de ambiente da engine (diretório do jogo) para achar o título.
 pub fn launch_game(runner: &Runner) -> Result<()> {
-    let (program, args) = launch_target(runner).context("Executável do jogo não encontrado.")?;
+    let program = runner.launcher_program().context("Executável do launcher não encontrado.")?;
+    let native_engine = is_engine_program(&program);
+    let args = launch_target(runner)
+        .filter(|(target, _)| target == &program)
+        .map_or_else(Vec::new, |(_, args)| args);
+    ensure!(
+        !native_engine || !args.is_empty(),
+        "O executável do jogo não foi encontrado. Abra o launcher para configurar a pasta do jogo."
+    );
     let dir = program.parent().context("Executável sem diretório.")?;
-    // Para engines nativas (não o launcher do Larp), garante que o exe do jogo
-    // existe antes de abrir o processo; o launcher próprio do Larp cuida disso.
-    let kind = runner.engine_kind();
-    let own_launcher = ["larp-launcher.exe", "clancy launcher.exe", "clancy-launcher.exe"]
-        .iter()
-        .any(|name| program.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(name)));
-    if kind != Engine::Larp && !own_launcher {
-        ensure!(
-            game_exe(runner).is_some(),
-            "O executável do jogo (game_scarlett_master.exe) não foi encontrado. Coloque a pasta do jogo ao lado da instalação ou abra o launcher da engine uma vez para salvar o caminho."
-        );
-    }
     let mut command = package::hidden_command(&program);
     command.args(&args).current_dir(dir);
-    for (key, value) in engine_env(runner) {
-        command.env(key, value);
+    if native_engine || runner.launcher.is_none() {
+        for (key, value) in engine_env(runner) {
+            command.env(key, value);
+        }
     }
     #[cfg(windows)]
     {
@@ -1530,6 +1556,11 @@ fn apply_impl(runner: &Runner, dir: &Path, m: &Manifest, enabled: bool) -> Resul
 pub fn documentation_folder(runner: &Runner, id: &str) -> Result<Option<PathBuf>> {
     let path = safe_target(&runner.store()?, &Path::new(id).join("docs"))?;
     Ok(path.is_dir().then_some(path))
+}
+
+pub fn mod_catalog_id(runner: &Runner, id: &str) -> Result<Option<String>> {
+    let dir = safe_target(&runner.store()?, Path::new(id))?;
+    Ok(load_manifest(&dir)?.package.and_then(|p| p.catalog))
 }
 
 pub fn toggle(runner: &Runner, id: &str, enable: bool) -> Result<()> {
@@ -3495,6 +3526,36 @@ mod tests {
         )
         .unwrap();
         assert!(recomplauncher_start(&start.join("recomplauncher.json")).is_none());
+    }
+
+    #[test]
+    fn selected_launcher_takes_precedence_and_never_switches_to_the_engine() {
+        let (_sandbox, runner) = engine_root("larp.exe");
+        assert!(runner.launcher_program().is_none());
+        assert!(launch_game(&runner).is_err());
+
+        let launcher = runner.root.join("Custom Launcher.exe");
+        fs::write(&launcher, []).unwrap();
+        fs::write(runner.root.join("larp-launcher.exe"), []).unwrap();
+        let selected = Runner::open(&launcher).unwrap();
+        assert_eq!(selected.engine, runner.engine);
+        assert_eq!(launch_target(&selected), Some((launcher.clone(), Vec::new())));
+
+        fs::remove_file(&launcher).unwrap();
+        assert!(selected.launcher_program().is_none());
+        assert!(launch_game(&selected).is_err());
+    }
+
+    #[test]
+    fn selected_engine_receives_game_arguments_even_with_a_launcher_present() {
+        let (_sandbox, runner) = engine_root("larp.exe");
+        let engine = runner.engine.join("larp.exe");
+        fs::write(runner.root.join("larp-launcher.exe"), []).unwrap();
+        let game = runner.root.join(GAME_EXE);
+        fs::write(&game, []).unwrap();
+
+        let selected = Runner::open(&engine).unwrap();
+        assert_eq!(launch_target(&selected), Some((engine, run_args(&runner, &game))));
     }
 
     #[test]

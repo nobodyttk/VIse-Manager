@@ -9,6 +9,7 @@ mod loader;
 mod logs;
 mod snapshot;
 mod notes;
+mod remote_catalog;
 mod opener;
 mod package;
 mod theme;
@@ -34,8 +35,19 @@ fn prefs_path() -> Option<PathBuf> {
         .map(|path| PathBuf::from(path).join("Vice Mods").join("runner.json"))
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct InstallationPreference {
+    engine: PathBuf,
+    launcher: Option<PathBuf>,
+}
+
 fn saved_runner() -> Option<Runner> {
     let data = fs::read(prefs_path()?).ok()?;
+    if let Ok(pref) = serde_json::from_slice::<InstallationPreference>(&data) {
+        let mut runner = Runner::open(&pref.engine).ok()?;
+        runner.launcher = pref.launcher;
+        return Some(runner);
+    }
     Runner::open(&serde_json::from_slice::<PathBuf>(&data).ok()?).ok()
 }
 
@@ -62,7 +74,10 @@ fn remember(runner: &Runner) -> Result<()> {
     if let Some(path) = prefs_path() {
         fs::create_dir_all(path.parent().unwrap())?;
         let tmp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
-        serde_json::to_writer(tmp.as_file(), &runner.engine)?;
+        serde_json::to_writer(tmp.as_file(), &InstallationPreference {
+            engine: runner.engine.clone(),
+            launcher: runner.launcher.clone(),
+        })?;
         tmp.persist(path)?;
     }
     Ok(())
@@ -670,6 +685,9 @@ struct App {
     lang: i18n::Lang,
     /// Consulta de atualização em andamento (thread separada do `worker`).
     update_worker: Option<Receiver<(Result<updates::UpdateInfo>, Vec<dependencies::OfficialRelease>)>>,
+    catalog_worker: Receiver<remote_catalog::Catalog>,
+    catalog_refresh: std::sync::mpsc::SyncSender<()>,
+    remote_catalog: remote_catalog::Catalog,
     official_releases: Vec<dependencies::OfficialRelease>,
     /// Última consulta de atualização concluída (Some = aviso disponível).
     update_info: Option<updates::UpdateInfo>,
@@ -709,6 +727,7 @@ impl App {
         theme::apply(context);
         let lang = saved_lang();
         i18n::set_lang(lang);
+        let (catalog_worker, catalog_refresh) = remote_catalog::start(context.clone());
         let mut app = Self {
             runner,
             rows: Vec::new(),
@@ -728,6 +747,9 @@ impl App {
             log_pick: None,
             lang,
             update_worker: None,
+            catalog_worker,
+            catalog_refresh,
+            remote_catalog: remote_catalog::Catalog::default(),
             official_releases: Vec::new(),
             update_info: None,
             update_later: None,
@@ -789,18 +811,35 @@ impl App {
     }
 
     fn choose_runner(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
-            .set_title(tr!("Pasta da engine ou da instalação"))
-            .pick_folder()
-        else {
+        let mut dialog = rfd::FileDialog::new()
+            .set_title(tr!("Selecione o executável do launcher"))
+            .add_filter("EXE", &["exe"]);
+        if let Some(runner) = &self.runner {
+            dialog = dialog.set_directory(&runner.root);
+        }
+        let Some(launcher) = dialog.pick_file() else {
             return;
         };
-        match Runner::open(&path) {
+        let installation = Runner::open(&launcher).or_else(|error| {
+            let Some(folder) = rfd::FileDialog::new()
+                .set_title(tr!("Selecione a pasta da instala??o deste launcher"))
+                .set_directory(launcher.parent().unwrap_or(Path::new(".")))
+                .pick_folder()
+            else {
+                return Err(error);
+            };
+            let mut runner = Runner::open(&folder)?;
+            runner.launcher = Some(fs::canonicalize(&launcher)?);
+            Ok(runner)
+        });
+        match installation {
             Ok(runner) => {
                 self.message = remember(&runner)
                     .err()
                     .map(|err| (true, format!("{err:#}")));
                 self.runner = Some(runner);
+                self.game_open = false;
+                self.game_open_at = None;
                 self.preview = None;
                 self.selected = None;
                 self.rows.clear();
@@ -927,20 +966,30 @@ impl App {
 
     fn fetch_merged_vise(&mut self, context: &egui::Context) {
         let runner = self.runner.clone();
+        let mut releases = self.official_releases.clone();
         self.do_work(context, move || {
-            let releases = dependencies::latest_releases();
-            let vise = releases.iter().find(|release| release.dependency == Dependency::Vise)
-                .context("Atualize a lista para consultar o release oficial do VISE.")?;
-            let hook = releases.iter().find(|release| release.dependency == Dependency::ViceHook)
-                .context("Atualize a lista para consultar o release oficial do ViceHook.")?;
-            let (package, path) = Dependency::Vise.download(Some(vise))?;
-            let (hook_package, _) = Dependency::ViceHook.download(Some(hook))?;
+            if ![Dependency::Vise, Dependency::ViceHook].iter()
+                .all(|dependency| releases.iter().any(|release| release.dependency == *dependency))
+            {
+                releases.extend(dependencies::latest_releases());
+            }
+
+            let vise = releases.iter().find(|release| release.dependency == Dependency::Vise);
+            let hook = releases.iter().find(|release| release.dependency == Dependency::ViceHook);
+            let vise_version = vise.map_or(Dependency::Vise097, |_| Dependency::Vise);
+            let hook_version = hook.map_or(Dependency::Vice0281, |_| Dependency::ViceHook);
+            let (package, path) = vise_version.download(vise)?;
+            let (hook_package, _) = hook_version.download(hook)?;
             let plan = dependencies::merged_vise_plan(&package, &hook_package, runner.as_ref())?;
             let target = runner.as_ref().map(|runner| dependency_target(runner, Dependency::Vise, &plan))
                 .transpose()?.flatten();
             let mut preview = Preview::new(package, runner.as_ref(), Some((Dependency::Vise, path)), target);
             preview.merged_hook = Some(hook_package);
-            preview.name = format!("{} + {} (Experimental)", vise.label, hook.label);
+            preview.name = format!(
+                "{} + {} (Experimental)",
+                dependencies::displayed_label(&releases, vise_version),
+                dependencies::displayed_label(&releases, hook_version),
+            );
             preview.recompute(runner.as_ref(), runner.as_ref().is_some_and(Runner::vise));
             Ok(Finished::Package(Box::new(preview)))
         });
@@ -1000,7 +1049,7 @@ impl App {
                     ui.add_space(3.0);
                     let (first, second) = match &self.runner {
                         Some(runner) => installation_line(runner),
-                        None => ("NENHUMA INSTALAÇÃO".to_owned(), "SELECIONE A PASTA DO JOGO".to_owned()),
+                        None => ("NENHUMA INSTALAÇÃO".to_owned(), tr!("Selecione o executável do launcher").to_string()),
                     };
                     for line in [first, second] {
                         let galley = ui.painter().layout_no_wrap(
@@ -1021,6 +1070,8 @@ impl App {
                 {
                     self.choose_runner();
                 }
+                ui.add_space(4.0);
+                self.game_actions(ui, busy);
                 ui.add_space(4.0);
                 match &self.runner {
                     Some(_) => {
@@ -1071,6 +1122,7 @@ impl App {
                 let enabled = self.runner.is_some() && !busy;
                 if ui::button(ui, "ATUALIZAR", ui::Kind::Default, enabled, f32::NAN).clicked() {
                     self.refresh();
+                    let _ = self.catalog_refresh.try_send(());
                     // Reconsulta a versão nova do Vice Mods junto com a atualização da lista.
                     self.update_checked = false;
                 }
@@ -1236,31 +1288,53 @@ impl App {
         ui.add_space(6.0);
     }
 
-    /// Colunas da biblioteca: lista, ficha do mod e ações.
     fn library_view(&mut self, ui: &mut egui::Ui, busy: bool) {
-        let (sidebar, middle, detail) = library_columns(ui.available_width());
+        let width = (ui.available_width() - theme::GUTTER).max(0.0);
+        let sidebar = (width * 0.38).min(theme::DETAIL_W);
         let height = ui.available_height();
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = theme::GUTTER;
             ui.allocate_ui_with_layout(
                 Vec2::new(sidebar, height),
                 egui::Layout::top_down(egui::Align::Min),
-                |ui| card(ui, |ui| self.inventory(ui)),
+                |ui| card(ui, |ui| {
+                    self.inventory(ui, busy);
+                }),
             );
             ui.allocate_ui_with_layout(
-                Vec2::new(middle, height),
+                Vec2::new(width - sidebar, height),
                 egui::Layout::top_down(egui::Align::Min),
-                |ui| card(ui, |ui| self.details(ui, busy)),
-            );
-            ui.allocate_ui_with_layout(
-                Vec2::new(detail, height),
-                egui::Layout::top_down(egui::Align::Min),
-                |ui| card(ui, |ui| self.actions(ui, busy)),
+                |ui| card(ui, |ui| {
+                    self.details(ui, busy);
+                }),
             );
         });
     }
 
-    fn inventory(&mut self, ui: &mut egui::Ui) {
+    fn catalog_entry<'a>(
+        catalog: &'a remote_catalog::Catalog,
+        runner: Option<&Runner>,
+        ui: &egui::Ui,
+        row: &library::Row,
+    ) -> Option<&'a remote_catalog::Entry> {
+        let key = egui::Id::unique((
+            "local_catalog_id", runner.map(|r| &r.engine),
+            &row.id, &row.title, &row.files,
+        ));
+        let catalog_id = ui.data_mut(|data| {
+            if let Some(id) = data.get_temp::<Option<String>>(key) {
+                return id;
+            }
+            let id = runner.zip(row.id.as_deref())
+                .and_then(|(runner, id)| library::mod_catalog_id(runner, id).ok().flatten())
+                .or_else(|| package::catalog_by_content(&row.title, &[], &row.files).map(|(entry, _)| entry.id));
+            data.insert_temp(key, id.clone());
+            id
+        });
+        catalog.find(catalog_id.as_deref(), &row.title)
+    }
+
+    fn inventory(&mut self, ui: &mut egui::Ui, busy: bool) {
         ui::section(ui, "BIBLIOTECA");
         ui.add_space(2.0);
         ui::search(ui, &mut self.query);
@@ -1268,10 +1342,13 @@ impl App {
         ui::divider(ui);
         let query = self.query.trim().to_lowercase();
         let mut shown = 0;
+        let mut action = None;
         ui::scroll("library").show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for (index, row) in self.rows.iter().enumerate() {
-                if !row.title.to_lowercase().contains(&query)
+                let title = Self::catalog_entry(&self.remote_catalog, self.runner.as_ref(), ui, row).map_or(row.title.as_str(), |entry| entry.title());
+                if !title.to_lowercase().contains(&query)
+                    && !row.title.to_lowercase().contains(&query)
                     && !row
                         .files
                         .iter()
@@ -1293,18 +1370,52 @@ impl App {
                 } else {
                     meta
                 };
-                if ui::library_row(
-                    ui,
-                    egui::Id::unique(("row", index)),
-                    &row.title,
-                    &meta,
-                    color,
-                    self.selected == Some(index),
-                )
-                .clicked()
-                {
-                    self.selected = Some(index);
-                }
+                ui.push_id(index, |ui| {
+                    ui.horizontal(|ui| {
+                        let managed = row.id.is_some();
+                        let actions_width = 138.0;
+                        let text_width = if managed {
+                            (ui.available_width() - actions_width - ui.spacing().item_spacing.x).max(48.0)
+                        } else {
+                            ui.available_width()
+                        };
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(text_width, 50.0),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                if ui::library_row(ui, ui.scope_id().with("row"), title, &meta, color, self.selected == Some(index)).clicked() {
+                                    if self.selected != Some(index) {
+                                        self.confirm = None;
+                                        self.delete_plan = None;
+                                    }
+                                    self.selected = Some(index);
+                                }
+                            },
+                        );
+                        if let Some(id) = &row.id {
+                            let enable = row.status != Status::Enabled;
+                            let pending = self.confirm.as_ref().filter(|confirm| &confirm.id == id);
+                            let deleting = pending.is_some_and(|confirm| confirm.label == "Excluir definitivamente");
+                            let enabled = !busy && !self.game_open;
+                            ui.allocate_ui_with_layout(Vec2::new(actions_width, 50.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                ui.spacing_mut().item_spacing.x = 4.0;
+                                let toggle = if pending.is_some() && !deleting { tr!("Confirmar") }
+                                    else if enable { tr!("Ativar") } else { tr!("Desativar") };
+                                if ui.add_enabled(enabled, egui::Button::new(toggle).min_size(Vec2::new(70.0, 26.0))).clicked() {
+                                    action = Some((index, id.clone(), Some(enable)));
+                                }
+                                let label = if deleting { tr!("Confirmar") } else { tr!("Excluir") };
+                                let delete = ui.add_enabled(enabled && row.reversible, egui::Button::new(label).min_size(Vec2::new(52.0, 26.0)));
+                                if delete.clicked() {
+                                    action = Some((index, id.clone(), None));
+                                }
+                                if !row.reversible {
+                                    delete.on_disabled_hover_text(tr!("Disponível depois de desativar o mod."));
+                                }
+                            });
+                        }
+                    });
+                });
             }
             if shown == 0 {
                 ui.add_space(18.0);
@@ -1316,6 +1427,15 @@ impl App {
                 ui::hint(ui, text);
             }
         });
+        if let Some((index, id, enable)) = action {
+            self.selected = Some(index);
+            if let Some(enable) = enable {
+                self.delete_plan = None;
+                self.confirm_or_run(ui.ctx(), &id, enable);
+            } else {
+                self.confirm_or_delete(ui.ctx(), &id);
+            }
+        }
     }
 
     fn details(&mut self, ui: &mut egui::Ui, busy: bool) {
@@ -1334,12 +1454,38 @@ impl App {
                 ui::empty_state(
                     ui,
                     "SELECIONE A INSTALAÇÃO",
-                    "Aponte a pasta da instalação (Larp More Better, Vodka, Tequila, Victory, Darner, Clancy…) em TROCAR INSTALAÇÃO.",
+                    "Selecione o executável do launcher em TROCAR INSTALAÇÃO.",
                 );
             }
             return;
         };
         let enabled = !busy;
+        if row.id.is_none() && row.can_register {
+            if enabled && ui::big_button(ui, "GERENCIAR MOD", ui::Kind::Primary).clicked()
+            {
+                let runner = self.runner.clone().unwrap();
+                let title = row.title.clone();
+                let files = row.files.clone();
+                self.do_work(ui.ctx(), move || {
+                    library::register_detected(&runner, &title, &files)?;
+                    Ok(Finished::Updated(
+                        "O mod agora pode ser ativado ou desativado aqui.",
+                    ))
+                });
+            }
+            ui::hint(
+                ui,
+                "Registra os arquivos próprios dele para permitir ativar e desativar pelo gerenciador.",
+            );
+        } else if row.id.is_none() {
+            ui::badge(ui, "SOMENTE LEITURA", theme::MUTED);
+            ui::hint(
+                ui,
+                "Este mod foi instalado fora do gerenciador. Os arquivos são listados, mas não são alterados.",
+            );
+        }
+
+
         let pending = row
             .id
             .as_ref()
@@ -1363,7 +1509,9 @@ impl App {
         });
         ui.add_space(4.0);
         let title = ui.painter().layout(
-            row.title.clone(),
+            Self::catalog_entry(&self.remote_catalog, self.runner.as_ref(), ui, &row)
+                .map_or(row.title.as_str(), |entry| entry.title())
+                .to_owned(),
             theme::display(30.0),
             theme::TEXT,
             ui.available_width(),
@@ -1382,6 +1530,33 @@ impl App {
 
         ui::scroll("details").show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 9.0;
+            if let Some(entry) = Self::catalog_entry(&self.remote_catalog, self.runner.as_ref(), ui, &row) {
+                ui.push_id("remote_catalog", |ui| {
+                    if !entry.description.trim().is_empty() {
+                        ui::section(ui, "SOBRE O MOD");
+                        ui.add(egui::Label::new(&entry.description).wrap().selectable(true));
+                    }
+                    for (heading, lines) in [
+                        ("RECURSOS DO MOD", &entry.features),
+                        ("CONTROLES DO MOD", &entry.controls),
+                        ("INSTALAÇÃO DO MOD", &entry.installation),
+                        ("REQUISITOS DO AUTOR", &entry.requirements),
+                        ("COMPATIBILIDADE DO MOD", &entry.compatibility),
+                        ("CONFIGURAÇÃO DO MOD", &entry.configuration),
+                        ("CRÉDITOS DO MOD", &entry.credits),
+                        ("NOTAS DO MOD", &entry.notes),
+                    ] {
+                        if !lines.is_empty() {
+                            ui.collapsing(i18n::t(heading), |ui| {
+                                for line in lines {
+                                    ui.add(egui::Label::new(line).wrap().selectable(true));
+                                }
+                            });
+                        }
+                    }
+                    ui::divider(ui);
+                });
+            }
             // Avisos do último log: só aparecem quando o mod está ativo.
             if row.status == Status::Enabled {
                 for problem in self.diagnostics.for_files(&row.files) {
@@ -1544,168 +1719,27 @@ impl App {
         });
     }
 
-    /// Terceira coluna: a ação principal do mod selecionado, sempre visível.
-    fn actions(&mut self, ui: &mut egui::Ui, busy: bool) {
-        let enabled = !busy;
-        self.game_actions(ui, busy);
-        ui.add_space(8.0);
-        ui::divider(ui);
-        ui::section(ui, "AÇÃO PRINCIPAL");
-        ui.add_space(2.0);
-        let Some(row) = self
-            .selected
-            .and_then(|index| self.rows.get(index))
-            .cloned()
-        else {
-            ui::hint(
-                ui,
-                "Selecione um mod. Ativar, desativar e excluir ficam aqui, separados dos arquivos.",
-            );
-            return;
-        };
-        let pending = row
-            .id
-            .as_ref()
-            .and_then(|id| self.confirm.as_ref().filter(|c| &c.id == id).map(|c| c.label));
-
-        if let Some(id) = &row.id {
-            // Um clique arma a ação; o segundo confirma. O rótulo muda para o verbo.
-            let (title, kind, call) = match row.status {
-                Status::Enabled => ("DESATIVAR MOD", ui::Kind::Default, Some(false)),
-                Status::Partial | Status::Disabled => ("ATIVAR MOD", ui::Kind::Primary, Some(true)),
-            };
-            if let Some(enable) = call {
-                let armed = pending == Some(if enable { "Ativar" } else { "Desativar" });
-                let label = if armed {
-                    "CONFIRMAR"
-                } else {
-                    title
-                };
-                if ui::big_button(
-                    ui,
-                    label,
-                    if armed { ui::Kind::Primary } else { kind },
-                )
-                .clicked()
-                    && enabled
-                {
-                    self.confirm_or_run(ui.ctx(), id, enable);
-                }
-            }
-            if armed_hint(pending).is_some() {
-                ui::hint(
-                    ui,
-                    "Clique novamente para confirmar. O jogo precisa estar fechado.",
-                );
-            }
-            ui.add_space(6.0);
-            ui::divider(ui);
-            ui::section(ui, "EXCLUIR");
-            if row.reversible {
-                let armed = pending == Some("Excluir definitivamente");
-                if ui::button(
-                    ui,
-                    if armed { "CONFIRMAR EXCLUSÃO" } else { "EXCLUIR MOD" },
-                    ui::Kind::Danger,
-                    enabled,
-                    f32::INFINITY,
-                )
-                .clicked()
-                {
-                    self.confirm_or_delete(ui.ctx(), id);
-                }
-                ui::hint(ui, "Remove o registro e os arquivos guardados. O jogo não muda.");
-            } else if row.status == Status::Enabled {
-                ui::hint(ui, "Disponível depois de desativar o mod.");
-            } else {
-                ui::hint(ui, "Indisponível: os arquivos não estão todos guardados.");
-            }
-        } else if row.can_register {
-            if enabled && ui::big_button(ui, "GERENCIAR MOD", ui::Kind::Primary).clicked()
-            {
-                let runner = self.runner.clone().unwrap();
-                let title = row.title.clone();
-                let files = row.files.clone();
-                self.do_work(ui.ctx(), move || {
-                    library::register_detected(&runner, &title, &files)?;
-                    Ok(Finished::Updated(
-                        "O mod agora pode ser ativado ou desativado aqui.",
-                    ))
-                });
-            }
-            ui::hint(
-                ui,
-                "Registra os arquivos próprios dele para permitir ativar e desativar pelo gerenciador.",
-            );
-        } else {
-            ui::badge(ui, "SOMENTE LEITURA", theme::MUTED);
-            ui::hint(
-                ui,
-                "Este mod foi instalado fora do gerenciador. Os arquivos são listados, mas não são alterados.",
-            );
-        }
-
-        ui.add_space(8.0);
-        ui::divider(ui);
-        ui::section(ui, "CONTEXTO");
-        ui::hint(
-            ui,
-            "O gerenciador exige o jogo fechado para mudar arquivos e nunca sobrescreve um destino existente.",
-        );
-        if busy {
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui::hint(ui, "Processando arquivos…");
-            });
-        }
-    }
-
-    /// Seção de início do jogo, independente do mod selecionado.
     fn game_actions(&mut self, ui: &mut egui::Ui, busy: bool) {
-        ui::section(ui, "JOGO");
-        let Some(runner) = self.runner.clone() else {
-            ui::badge(ui, "SEM INSTALAÇÃO", theme::WARNING);
-            ui::hint(ui, "Selecione a instalação para iniciar o jogo por aqui.");
-            return;
-        };
-        let Some((program, _)) = library::launch_target(&runner) else {
-            ui::badge(ui, "EXECUTÁVEL NÃO ENCONTRADO", theme::DANGER);
-            ui::hint(ui, "Não encontrei larp-launcher.exe, vodka.exe ou outro executável da engine nesta instalação.");
-            return;
-        };
-        let name = program
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        if self.game_open {
-            ui::badge(ui, "EM EXECUÇÃO", theme::SUCCESS);
-            if ui::big_button(ui, "JOGO ABERTO", ui::Kind::Default).clicked() {
-                self.message = Some((false, tr!("O jogo já está aberto ({}).", name)));
-            }
-            ui::hint(ui, tr!("Processo ativo: {}", name));
+        let program = self.runner.as_ref().and_then(Runner::launcher_program);
+        let label = if self.game_open { "JOGO ABERTO" } else { "INICIAR JOGO" };
+        let enabled = program.is_some() && !busy && !self.game_open;
+        let mut button = ui::button(ui, label, ui::Kind::Primary, enabled, f32::NAN);
+        if let Some(program) = &program {
+            button = button.on_hover_text(display_path(program));
         } else {
-            if ui::big_button(ui, "INICIAR JOGO", ui::Kind::Primary)
-                .on_hover_text(&display_path(&program))
-                .clicked()
-                && !busy
-            {
-                match library::launch_game(&runner) {
-                    Ok(()) => {
-                        self.message = Some((false, tr!("Jogo iniciado por {}", name)));
-                        self.game_open_at = None;
-                    }
-                    Err(err) => self.message = Some((true, format!("{err:#}"))),
+            button = button.on_disabled_hover_text(tr!("Selecione o executável do launcher em TROCAR INSTALAÇÃO."));
+        }
+        if button.clicked()
+            && let Some(runner) = &self.runner
+            && let Some(program) = program
+        {
+            match library::launch_game(runner) {
+                Ok(()) => {
+                    let name = program.file_name().unwrap_or_default().to_string_lossy();
+                    self.message = Some((false, tr!("Iniciado: {}", name)));
+                    self.game_open_at = None;
                 }
-            }
-            ui::hint(ui, tr!("Abre {} pela pasta da instalação.", name));
-            if library::game_exe(&runner).is_none() && program.file_name().is_some_and(|n| {
-                !n.to_string_lossy().to_ascii_lowercase().contains("launcher")
-            }) {
-                ui::hint(
-                    ui,
-                    "O jogo (game_scarlett_master.exe) não foi encontrado nas pastas conhecidas; coloque a pasta do jogo ao lado da instalação ou abra o launcher da engine uma vez.",
-                );
+                Err(err) => self.message = Some((true, format!("{err:#}"))),
             }
         }
     }
@@ -3028,6 +3062,9 @@ mod dependency_replacement_tests {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        while let Ok(catalog) = self.catalog_worker.try_recv() {
+            self.remote_catalog = catalog;
+        }
         self.update_work();
         self.poll_game_state();
         self.maybe_check_update(&ui.ctx().clone());
@@ -3137,27 +3174,6 @@ fn selectable_galley(
 /// Distribui a largura entre lista, ficha e ações. As colunas laterais encolhem
 /// proporcionalmente e a ficha absorve o que sobra: nenhuma soma passa da janela,
 /// mesmo na largura mínima do app.
-fn library_columns(width: f32) -> (f32, f32, f32) {
-    let total = width - 2.0 * theme::GUTTER;
-    let (mut sidebar, mut detail) = (
-        theme::SIDEBAR_W.min(width * 0.30),
-        theme::DETAIL_W.min(width * 0.32),
-    );
-    // A ficha precisa de espaço para o título; o resto fica com a lista.
-    let middle_min = (total * 0.30).clamp(180.0, 260.0);
-    let excess = sidebar + detail + middle_min - total;
-    if excess > 0.0 {
-        let shrink = sidebar + detail - middle_min.min(total - middle_min);
-        if shrink > 0.0 {
-            sidebar -= excess * (sidebar / shrink);
-            detail -= excess * (detail / shrink);
-        }
-        sidebar = sidebar.max(0.0);
-        detail = detail.max(0.0);
-    }
-    (sidebar, (total - sidebar - detail).max(0.0), detail)
-}
-
 /// Carto de coluna: fundo quase opaco por cima das ondas, borda de 1 px.
 fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
@@ -3197,13 +3213,6 @@ fn installation_line(runner: &Runner) -> (String, String) {
 }
 
 /// Indica, na ficha, que o próximo clique confirma a ação já armada.
-fn armed_hint(pending: Option<&'static str>) -> Option<&'static str> {
-    match pending {
-        Some("Ativar") | Some("Desativar") => pending,
-        _ => None,
-    }
-}
-
 fn main() -> eframe::Result {
     let path = std::env::args_os().nth(1).map(PathBuf::from);
     let runner = path
