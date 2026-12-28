@@ -13,12 +13,13 @@ use std::{
 
 const STATE: &str = ".vice-mods";
 /// Executáveis das engines Larp, VODKA e forks (ordem de preferência).
-const ENGINES: [&str; 11] = [
+const ENGINES: [&str; 12] = [
     "larp.exe",
     "larp-znver5.exe",
     "larp-alderlake.exe",
     "vodka.exe",
     "vodka-znver5.exe",
+    "vodka-continued.exe",
     "tequila.exe",
     "larpcity.exe",
     "victory.exe",
@@ -93,7 +94,7 @@ fn detect_engine(root: &Path, engine_dir: &Path) -> Engine {
     if has("victory.exe") || has("revictory.exe") {
         return Engine::Xnmem;
     }
-    if has("vodka.exe") || has("vodka-znver5.exe") {
+    if has("vodka.exe") || has("vodka-znver5.exe") || has("vodka-continued.exe") {
         return if has("vodka-znver5.exe") { Engine::VodkaRdna } else { Engine::Vodka };
     }
     if root.join("larp-launcher.exe").is_file() && root.join("recomplauncher.json").is_file() {
@@ -148,6 +149,7 @@ impl Runner {
         }
         let names: &[&str] = match self.engine_kind() {
             Engine::Larp => &["larp-launcher.exe"],
+            Engine::Vodka if self.engine.join("vodka-continued.exe").is_file() => &["vodka-continued-launcher.exe"],
             Engine::Clancy => &["Clancy Launcher.exe", "clancy-launcher.exe"],
             _ => &[],
         };
@@ -1281,6 +1283,15 @@ pub fn launch_target(runner: &Runner) -> Option<(PathBuf, Vec<String>)> {
         } else {
             Vec::new()
         };
+        return Some((program, args));
+    }
+    if runner.engine.join("vodka-continued.exe").is_file() {
+        let launcher = runner.root.join("vodka-continued-launcher.exe");
+        if launcher.is_file() {
+            return Some((launcher, Vec::new()));
+        }
+        let program = runner.engine.join("vodka-continued.exe");
+        let args = game_exe(runner).map_or_else(Vec::new, |game| run_args(runner, &game));
         return Some((program, args));
     }
     // Launcher próprio do Larp More Better.
@@ -3556,6 +3567,18 @@ mod tests {
 
         let selected = Runner::open(&engine).unwrap();
         assert_eq!(launch_target(&selected), Some((engine, run_args(&runner, &game))));
+    }
+
+    #[test]
+    fn vodka_continued_selected_folder_uses_its_launcher() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(temp.path().join("vodka-continued.exe"), []).unwrap();
+        fs::write(temp.path().join("vodka-continued-launcher.exe"), []).unwrap();
+        let runner = Runner::open(temp.path()).unwrap();
+        assert_eq!(runner.engine_kind(), Engine::Vodka);
+        let (program, args) = launch_target(&runner).unwrap();
+        assert_eq!(program, runner.root.join("vodka-continued-launcher.exe"));
+        assert!(args.is_empty());
     }
 
     #[test]
